@@ -40,6 +40,7 @@ import { ClosingWarningModal } from './branch-manager/modals/ClosingWarningModal
 import { StatusEnforcerModal } from './branch-manager/modals/StatusEnforcerModal';
 import { ToggleConfirmModal } from './branch-manager/modals/ToggleConfirmModal';
 import { UnlockModal } from './branch-manager/modals/UnlockModal';
+import { BranchProfileModal } from './branch-manager/modals/BranchProfileModal';
 import { RemittanceBanners } from './branch-manager/RemittanceBanners';
 
 interface BranchManagerDashboardProps {
@@ -117,6 +118,16 @@ const BranchManagerDashboard: React.FC<BranchManagerDashboardProps> = (props) =>
     } catch { return new Set(); }
   });
   const [hasDismissedWarning, setHasDismissedWarning] = useState(false);
+
+  // Branch profile prompt — show when address/region/pinLocation are missing
+  const [showBranchProfileModal, setShowBranchProfileModal] = useState(false);
+  useEffect(() => {
+    if (props.user.role !== UserRole.BRANCH_MANAGER) return;
+    if (props.branch.address && props.branch.pinLocation && props.branch.region) return;
+    const today = getManilaTodayStr();
+    const key = `branch_profile_prompt_${props.branch.id}_${today}`;
+    if (!localStorage.getItem(key)) setShowBranchProfileModal(true);
+  }, [props.branch.id, props.branch.address, props.branch.pinLocation, props.branch.region, props.user.role]);
 
   // Persist hidden staff names with today's date so they auto-clear on a new day
   useEffect(() => {
@@ -363,6 +374,21 @@ const BranchManagerDashboard: React.FC<BranchManagerDashboardProps> = (props) =>
           onChangePin={pin => { setUnlockPin(pin); setUnlockError(''); }}
           onUnlock={handleUnlock}
           onCancel={() => { setShowUnlockModal(false); setUnlockPin(''); setUnlockError(''); playSound('click'); }}
+        />
+      )}
+
+      {showBranchProfileModal && (
+        <BranchProfileModal
+          branch={props.branch}
+          onSaved={() => {
+            setShowBranchProfileModal(false);
+            props.onRefresh?.();
+          }}
+          onDismiss={() => {
+            const today = getManilaTodayStr();
+            localStorage.setItem(`branch_profile_prompt_${props.branch.id}_${today}`, '1');
+            setShowBranchProfileModal(false);
+          }}
         />
       )}
 

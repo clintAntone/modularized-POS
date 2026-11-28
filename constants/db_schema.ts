@@ -53,6 +53,7 @@ export const DB_COLUMNS = {
   DAILY_PROVISION_AMOUNT: 'daily_provision_amount',
   ADDRESS: 'address',
   PIN_LOCATION: 'pin_location',
+  REGION: 'region',
   OPENING_TIME: 'opening_time',
   CLOSING_TIME: 'closing_time',
   SHIFT2_OPENING_TIME: 'shift2_opening_time',

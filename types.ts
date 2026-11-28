@@ -47,6 +47,7 @@ export interface Branch {
   openingTime?: string;
   address?: string;
   pinLocation?: string;
+  region?: string;
   closingTime?: string;
   shift2OpeningTime?: string;
   shift2ClosingTime?: string;
