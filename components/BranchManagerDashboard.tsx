@@ -123,7 +123,7 @@ const BranchManagerDashboard: React.FC<BranchManagerDashboardProps> = (props) =>
   const [showBranchProfileModal, setShowBranchProfileModal] = useState(false);
   useEffect(() => {
     if (props.user.role !== UserRole.BRANCH_MANAGER) return;
-    if (props.branch.address && props.branch.pinLocation && props.branch.region) return;
+    if (props.branch.address) return;
     const today = getManilaTodayStr();
     const key = `branch_profile_prompt_${props.branch.id}_${today}`;
     if (!localStorage.getItem(key)) setShowBranchProfileModal(true);
