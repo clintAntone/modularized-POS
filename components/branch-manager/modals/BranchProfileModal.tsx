@@ -193,17 +193,11 @@ export const BranchProfileModal: React.FC<BranchProfileModalProps> = ({ branch, 
         </div>
 
         {/* Footer */}
-        <div className="px-6 pb-5 flex gap-3">
-          <button
-            onClick={onDismiss}
-            className="flex-1 py-3 rounded-2xl bg-slate-100 text-slate-500 text-xs font-black uppercase tracking-widest hover:bg-slate-200 transition-all active:scale-95"
-          >
-            Skip for now
-          </button>
+        <div className="px-6 pb-5">
           <button
             onClick={handleSave}
             disabled={saving}
-            className="flex-1 py-3 rounded-2xl bg-slate-900 text-white text-xs font-black uppercase tracking-widest hover:bg-slate-800 transition-all active:scale-95 disabled:opacity-50"
+            className="w-full py-3 rounded-2xl bg-slate-900 text-white text-xs font-black uppercase tracking-widest hover:bg-slate-800 transition-all active:scale-95 disabled:opacity-50"
           >
             {saving ? 'Saving…' : 'Save'}
           </button>
