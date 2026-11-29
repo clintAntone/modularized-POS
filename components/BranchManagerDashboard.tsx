@@ -119,12 +119,14 @@ const BranchManagerDashboard: React.FC<BranchManagerDashboardProps> = (props) =>
   });
   const [hasDismissedWarning, setHasDismissedWarning] = useState(false);
 
-  // Branch profile prompt — show when address is missing
+  // Branch profile prompt — show when address is missing, re-check every 10 min
   const [showBranchProfileModal, setShowBranchProfileModal] = useState(false);
   useEffect(() => {
     if (props.user.role !== UserRole.BRANCH_MANAGER) return;
-    if (props.branch.address) return;
-    setShowBranchProfileModal(true);
+    const check = () => { if (!props.branch.address) setShowBranchProfileModal(true); };
+    check();
+    const interval = setInterval(check, 10 * 60 * 1000);
+    return () => clearInterval(interval);
   }, [props.branch.id, props.branch.address, props.user.role]);
 
   // Persist hidden staff names with today's date so they auto-clear on a new day
