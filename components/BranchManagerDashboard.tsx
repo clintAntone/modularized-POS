@@ -119,15 +119,13 @@ const BranchManagerDashboard: React.FC<BranchManagerDashboardProps> = (props) =>
   });
   const [hasDismissedWarning, setHasDismissedWarning] = useState(false);
 
-  // Branch profile prompt — show when address/region/pinLocation are missing
+  // Branch profile prompt — show when address is missing
   const [showBranchProfileModal, setShowBranchProfileModal] = useState(false);
   useEffect(() => {
     if (props.user.role !== UserRole.BRANCH_MANAGER) return;
     if (props.branch.address) return;
-    const today = getManilaTodayStr();
-    const key = `branch_profile_prompt_${props.branch.id}_${today}`;
-    if (!localStorage.getItem(key)) setShowBranchProfileModal(true);
-  }, [props.branch.id, props.branch.address, props.branch.pinLocation, props.branch.region, props.user.role]);
+    setShowBranchProfileModal(true);
+  }, [props.branch.id, props.branch.address, props.user.role]);
 
   // Persist hidden staff names with today's date so they auto-clear on a new day
   useEffect(() => {
@@ -384,11 +382,7 @@ const BranchManagerDashboard: React.FC<BranchManagerDashboardProps> = (props) =>
             setShowBranchProfileModal(false);
             props.onRefresh?.();
           }}
-          onDismiss={() => {
-            const today = getManilaTodayStr();
-            localStorage.setItem(`branch_profile_prompt_${props.branch.id}_${today}`, '1');
-            setShowBranchProfileModal(false);
-          }}
+          onDismiss={() => setShowBranchProfileModal(false)}
         />
       )}
 

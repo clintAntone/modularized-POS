@@ -413,7 +413,7 @@
     );
     if (!res.ok) throw new Error('HTTP ' + res.status);
     var data = await res.json();
-    return data.filter(function (b) { return b.pin_location || b.address; });
+    return data.filter(function (b) { return b.address; });
   }
 
   async function fetchConfig() {
