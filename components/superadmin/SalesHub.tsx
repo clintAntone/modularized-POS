@@ -741,11 +741,11 @@ export const SalesHub: React.FC<SalesHubProps> = ({ branches, salesReports, sale
           <div className="flex flex-col gap-2">
             <div className="flex gap-2">
               {topBranches.length > 0 && (
-                <div className="flex-1 flex items-center gap-3 px-4 py-3 bg-slate-800 border border-slate-700 rounded-2xl min-w-0">
+                <div className="flex-1 flex items-center gap-3 px-4 py-3 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl min-w-0">
                   <span className="text-sm leading-none shrink-0">🏆</span>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-black text-white leading-none truncate">{topBranches[0].name}</p>
-                    <p className="text-xs text-slate-400 font-semibold mt-0.5 truncate">
+                    <p className="text-xs font-black text-slate-900 dark:text-white leading-none truncate">{topBranches[0].name}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold mt-0.5 truncate">
                       {topBranches.slice(1, 2).map(b => b.name).join(', ')}{topBranches.length > 2 ? ` +${topBranches.length - 2} more` : ''}
                     </p>
                   </div>
@@ -758,10 +758,10 @@ export const SalesHub: React.FC<SalesHubProps> = ({ branches, salesReports, sale
                 </div>
               )}
               {isToday && missingReportBranches.length > 0 && (
-                <div className="flex items-center gap-3 px-4 py-3 bg-slate-800 border border-slate-700 rounded-2xl min-w-0">
+                <div className="flex items-center gap-3 px-4 py-3 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl min-w-0">
                   <span className="text-xs leading-none shrink-0">⚠️</span>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-black text-white leading-none uppercase tracking-wide">{missingReportBranches.length} STILL CLOSED</p>
+                    <p className="text-xs font-black text-slate-900 dark:text-white leading-none uppercase tracking-wide">{missingReportBranches.length} STILL CLOSED</p>
                   </div>
                   <button
                     onClick={() => { setShowMissingModal(true); playSound('click'); }}

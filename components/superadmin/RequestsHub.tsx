@@ -1037,8 +1037,8 @@ export const RequestsHub: React.FC<RequestsHubProps> = ({ requests, employees, b
                       )}
                       {request.data.reasonType && (() => {
                         const reasonMeta: Record<string, { label: string; cls: string }> = {
-                          RESIGNED:   { label: 'Resigned',   cls: 'bg-slate-200 text-slate-700' },
-                          TERMINATED: { label: 'Terminated', cls: 'bg-rose-100 text-rose-700' },
+                          RESIGNED:   { label: 'Resigned',   cls: 'bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-200' },
+                          TERMINATED: { label: 'Terminated', cls: 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300' },
                         };
                         const m = reasonMeta[request.data.reasonType];
                         return m ? (

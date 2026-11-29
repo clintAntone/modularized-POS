@@ -462,7 +462,16 @@ export const StaffModals: React.FC<StaffModalsProps> = (props) => {
                   {props.editingEmployee?.id && props.editingEmployee?.branchId === props.branchId && (
                     <button
                       type="button"
-                      onClick={() => setShowFaceEnrollModal(true)}
+                      onClick={async () => {
+                        // Clear previous face data before starting re-enrollment so stale
+                        // descriptors are removed even if the user abandons mid-way.
+                        const empId = props.editingEmployee?.id;
+                        if (empId && props.editingEmployee?.faceDescriptors?.length) {
+                          await supabase.from(DB_TABLES.EMPLOYEES).update({ face_descriptors: null }).eq('id', empId);
+                          props.setEditingEmployee({ ...props.editingEmployee!, faceDescriptors: undefined });
+                        }
+                        setShowFaceEnrollModal(true);
+                      }}
                       className="h-8 px-2 sm:px-3 bg-slate-100 rounded-xl text-slate-400 hover:bg-emerald-100 hover:text-emerald-600 transition-all active:scale-90 flex items-center gap-1.5"
                       title="Face ID Enrollment"
                     >
