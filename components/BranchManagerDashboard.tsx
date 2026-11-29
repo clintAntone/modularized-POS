@@ -232,7 +232,11 @@ const BranchManagerDashboard: React.FC<BranchManagerDashboardProps> = (props) =>
   });
 
   const todayVaultTxs = useMemo(() =>
-    (props.vaultTransactions ?? []).filter(t => t.branchId === props.branch.id && toManilaDateStr(t.timestamp) === todayStr),
+    (props.vaultTransactions ?? []).filter(t =>
+      t.branchId === props.branch.id &&
+      toManilaDateStr(t.timestamp) === todayStr &&
+      !/remittance/i.test(t.name ?? '')          // never let remittance deposits affect daily ROI
+    ),
   [props.vaultTransactions, props.branch.id, todayStr]);
 
   const { autoSyncStatus, forceSync } = useAutoSaveReport({

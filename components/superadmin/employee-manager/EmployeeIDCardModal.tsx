@@ -159,7 +159,7 @@ export const EmployeeIDCardModal: React.FC<EmployeeIDCardModalProps> = ({ employ
             <p className="hidden sm:block text-xs font-black text-white/30 uppercase tracking-widest text-center">Front</p>
 
         {/* ID Card — fixed portrait badge */}
-        <div ref={cardRef} className="w-full bg-white rounded-3xl overflow-hidden shadow-xl flex flex-col" style={{ border: '1.5px solid #e2e8f0', minHeight: '580px', maxHeight: '580px' }}>
+        <div ref={cardRef} className="w-full rounded-3xl overflow-hidden shadow-xl flex flex-col" style={{ border: '1.5px solid #e2e8f0', minHeight: '580px', maxHeight: '580px', backgroundColor: '#ffffff' }}>
 
           {/* ── Wrapper so photo can overlap the header/body seam without being clipped ── */}
           <div className="relative">
@@ -204,7 +204,7 @@ export const EmployeeIDCardModal: React.FC<EmployeeIDCardModalProps> = ({ employ
           </div>
 
           {/* ── White body ── */}
-          <div className="bg-white pb-6 px-6 flex flex-col items-center flex-1" style={{ paddingTop: '62px' }}>
+          <div className="pb-6 px-6 flex flex-col items-center flex-1" style={{ paddingTop: '62px', backgroundColor: '#ffffff' }}>
 
             {/* Primary role badge (e.g. MANAGER) */}
             {roles.includes('MANAGER') && (
@@ -317,7 +317,7 @@ export const EmployeeIDCardModal: React.FC<EmployeeIDCardModalProps> = ({ employ
             <p className="hidden sm:block text-xs font-black text-white/30 uppercase tracking-widest text-center">Back</p>
 
         {/* ── Back Card ── */}
-        <div ref={backRef} className="w-full bg-white rounded-3xl overflow-hidden shadow-xl flex flex-col sm:h-full" style={{ border: '1.5px solid #e2e8f0', minHeight: '580px', maxHeight: '580px' }}>
+        <div ref={backRef} className="w-full rounded-3xl overflow-hidden shadow-xl flex flex-col sm:h-full" style={{ border: '1.5px solid #e2e8f0', minHeight: '580px', maxHeight: '580px', backgroundColor: '#ffffff' }}>
 
           {/* Dark header */}
           <div className="relative bg-slate-900 overflow-hidden px-5 py-4">
@@ -334,7 +334,7 @@ export const EmployeeIDCardModal: React.FC<EmployeeIDCardModalProps> = ({ employ
           </div>
 
           {/* White body */}
-          <div className="bg-white px-6 pt-4 pb-6 flex flex-col gap-3 flex-1">
+          <div className="px-6 pt-4 pb-6 flex flex-col gap-3 flex-1" style={{ backgroundColor: '#ffffff' }}>
 
             {/* Certification text */}
             <p className="text-xs text-slate-500 text-center leading-relaxed">
@@ -370,19 +370,19 @@ export const EmployeeIDCardModal: React.FC<EmployeeIDCardModalProps> = ({ employ
             <div className="space-y-2">
               <p className="text-xs font-medium text-slate-400 uppercase tracking-wide">In Case of Emergency</p>
               <div className="flex gap-3">
-                <p className="text-xs font-black text-slate-300 uppercase tracking-widest w-16 shrink-0">Name</p>
+                <p className="text-xs font-black text-slate-300 uppercase tracking-widest w-20 shrink-0">Name</p>
                 <p className="text-xs font-black text-slate-900">{employee.details?.emergencyContactName || '—'}</p>
               </div>
               <div className="flex gap-3">
-                <p className="text-xs font-black text-slate-300 uppercase tracking-widest w-16 shrink-0">Relationship</p>
+                <p className="text-xs font-black text-slate-300 uppercase tracking-widest w-20 shrink-0">Relationship</p>
                 <p className="text-xs font-black text-slate-900">{employee.details?.emergencyContactRelationship || '—'}</p>
               </div>
               <div className="flex gap-3">
-                <p className="text-xs font-black text-slate-300 uppercase tracking-widest w-16 shrink-0">Number</p>
+                <p className="text-xs font-black text-slate-300 uppercase tracking-widest w-20 shrink-0">Number</p>
                 <p className="text-xs font-black text-slate-900">{employee.details?.emergencyContactNumber || '—'}</p>
               </div>
               <div className="flex gap-3">
-                <p className="text-xs font-black text-slate-300 uppercase tracking-widest w-16 shrink-0">Address</p>
+                <p className="text-xs font-black text-slate-300 uppercase tracking-widest w-20 shrink-0">Address</p>
                 <p className="text-xs font-black text-slate-900 leading-tight">{employee.details?.emergencyContactAddress || '—'}</p>
               </div>
             </div>

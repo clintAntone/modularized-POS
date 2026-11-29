@@ -377,26 +377,6 @@ export const RemittanceSection: React.FC<RemittanceSectionProps> = ({ branch, sa
     }
   };
 
-  // Build a per-Manila-date map of actual vault DEPOSIT totals for this branch.
-  // Uses live vault_transactions so provision is accurate even when reports were
-  // saved before the deposit was made (or before vault was enabled).
-  // REMITTANCE deposits are excluded — they carry a different timestamp (the day
-  // the remittance was processed, not the daily report date) and their deduction
-  // is already captured in remittance_adjustments for the correct period.
-  const vaultDepositByDate = useMemo(() => {
-    const map: Record<string, number> = {};
-    vaultTransactions
-      .filter(t =>
-        t.branchId === branch.id &&
-        t.type === 'DEPOSIT' &&
-        !(t.name ?? '').startsWith('VAULT DEPOSIT (REMITTANCE')
-      )
-      .forEach(t => {
-        const dateKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date(t.timestamp));
-        map[dateKey] = (map[dateKey] || 0) + (Number(t.amount) || 0);
-      });
-    return map;
-  }, [vaultTransactions, branch.id]);
 
   const [grossBreakdownOpen, setGrossBreakdownOpen] = useState(false);
 
@@ -428,17 +408,10 @@ export const RemittanceSection: React.FC<RemittanceSectionProps> = ({ branch, sa
         const gross      = report.grossSales || 0;
         const staffPay   = report.totalStaffPay || 0;
         const expenses   = report.totalExpenses || 0;
-        // Use the larger of live vault deposit vs stored provision.
-        // Live is preferred when stored = 0 (deposit made after auto-save).
-        // Stored is preferred when live is missing or stale, ensuring
-        // Remittances matches the Reports tab which uses stored values.
-        const liveVault   = vaultDepositByDate[report.reportDate] ?? 0;
-        const storedVault = report.totalVaultProvision ?? 0;
-        const vaultDeposit = Math.max(liveVault, storedVault);
         agg.grossSales          += gross;
         agg.totalStaffPay       += staffPay;
         agg.totalExpenses       += expenses;
-        agg.totalVaultProvision += vaultDeposit;
+        agg.totalVaultProvision += report.totalVaultProvision ?? 0;
         agg.netRoi              += report.netRoi ?? 0;
         agg.reportCount         += 1;
         groups[key].reports.push(report);
