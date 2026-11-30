@@ -31,7 +31,7 @@ interface RemittanceAdjustment {
   createdAt: string;
 }
 
-type SubmissionStatus = 'submitted' | 'validated' | 'approved' | 'rejected' | 'for_verification' | null; // 'validated' kept for legacy records only
+type SubmissionStatus = 'submitted' | 'validated' | 'approved' | 'remitted' | 'rejected' | 'for_verification' | null; // 'validated'/'remitted' kept for legacy records
 interface RemittanceSubmission {
   id: string;
   branchId: string;
@@ -42,6 +42,9 @@ interface RemittanceSubmission {
 }
 
 const fmt = formatPeso;
+// Normalise period label dash so DB records saved with en-dash (–) match
+// labels computed with em-dash (—) and vice versa.
+const normLabel = (l: string) => l.replace(/\s*[—–]\s*/g, ' — ');
 
 /** Normalizes owner names to Title Case regardless of how they were saved. */
 function toTitleCase(str: string): string {
@@ -549,8 +552,8 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
       playSound('click');
       // Sync snapshot columns on the submission if it's already approved
       if (toDelete) {
-        const sub = subLookup[`${toDelete.branchId}::${toDelete.periodLabel}`];
-        if (sub?.status === 'approved') {
+        const sub = subLookup[`${toDelete.branchId}::${normLabel(toDelete.periodLabel)}`];
+        if (sub?.status === 'approved' || sub?.status === 'remitted') {
           let agg: any = null;
           for (const group of allGroupedReports) {
             const r = group.reports.find((r: any) => r.branchId === toDelete.branchId && (r.branchLabel || group.label) === toDelete.periodLabel);
@@ -666,7 +669,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
       setBranchNotes(prev => ({ ...prev, [key]: note.trim() }));
       // Sync notes snapshot on the submission if it's already approved
       const sub = subLookup[key];
-      if (sub?.status === 'approved') {
+      if (sub?.status === 'approved' || sub?.status === 'remitted') {
         await supabase.from(DB_TABLES.REMITTANCE_SUBMISSIONS)
           .update({ [DB_COLUMNS.NOTES]: note.trim() || null })
           .eq(DB_COLUMNS.ID, sub.id);
@@ -757,7 +760,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
 
       // Sync snapshot columns on the submission if it's already approved
       const sub = subLookup[`${branchId}::${periodLabel}`];
-      if (sub?.status === 'approved') {
+      if (sub?.status === 'approved' || sub?.status === 'remitted') {
         let agg: any = null;
         for (const group of allGroupedReports) {
           const r = group.reports.find((r: any) => r.branchId === branchId && (r.branchLabel || group.label) === periodLabel);
@@ -922,44 +925,53 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
   // Pre-build submission lookup to avoid O(n²) scans
   const subLookup = useMemo(() => {
     const map: Record<string, RemittanceSubmission> = {};
-    submissions.forEach(s => { map[`${s.branchId}::${s.periodLabel}`] = s; });
+    submissions.forEach(s => { map[`${s.branchId}::${normLabel(s.periodLabel)}`] = s; });
     return map;
   }, [submissions]);
 
   // Branches whose most-recent completed period has no approved submission
   const lastWeekUnremittedIds = useMemo(() => {
+    const selectedCutoffs = selectedPeriods.map(Number);
     const now = getTrueDate();
     const ids = new Set<string>();
     activeBranches.forEach(branch => {
+      if (selectedCutoffs.length > 0 && !selectedCutoffs.includes(Number(branch.weeklyCutoff ?? 0))) return;
       // allGroupedReports is sorted most-recent first
       for (const group of allGroupedReports) {
-        const hasReport = group.reports.some((r: any) => r.branchId === branch.id);
-        if (!hasReport) continue;
+        const branchReport = group.reports.find((r: any) => r.branchId === branch.id);
+        if (!branchReport) continue;
         if (group.weekEnd >= now) continue; // skip current / future
-        const sub = subLookup[`${branch.id}::${group.label}`];
-        if (!sub || sub.status !== 'approved') ids.add(branch.id);
+        // Use per-branch label (branchLabel) — group.label may come from a different branch
+        // that shares the same weekStart timestamp but has a different weekEnd.
+        const effLabel = branchReport.branchLabel || group.label;
+        const sub = subLookup[`${branch.id}::${effLabel}`];
+        const isRemitted = sub?.status === 'approved' || sub?.status === 'remitted';
+        if (!sub || !isRemitted) ids.add(branch.id);
         break; // only the first (most-recent) completed period matters
       }
     });
     return ids;
-  }, [allGroupedReports, subLookup, branches]);
+  }, [allGroupedReports, subLookup, branches, selectedPeriods]);
 
   // Branches whose most-recent completed period has been remitted (approved)
   const lastWeekSubmittedIds = useMemo(() => {
+    const selectedCutoffs = selectedPeriods.map(Number);
     const now = getTrueDate();
     const ids = new Set<string>();
     activeBranches.forEach(branch => {
+      if (selectedCutoffs.length > 0 && !selectedCutoffs.includes(Number(branch.weeklyCutoff ?? 0))) return;
       for (const group of allGroupedReports) {
-        const hasReport = group.reports.some((r: any) => r.branchId === branch.id);
-        if (!hasReport) continue;
+        const branchReport = group.reports.find((r: any) => r.branchId === branch.id);
+        if (!branchReport) continue;
         if (group.weekEnd >= now) continue;
-        const sub = subLookup[`${branch.id}::${group.label}`];
-        if (sub?.status === 'approved') ids.add(branch.id);
+        const effLabel = branchReport.branchLabel || group.label;
+        const sub = subLookup[`${branch.id}::${effLabel}`];
+        if (sub?.status === 'approved' || sub?.status === 'remitted') ids.add(branch.id);
         break;
       }
     });
     return ids;
-  }, [allGroupedReports, subLookup, branches]);
+  }, [allGroupedReports, subLookup, branches, selectedPeriods]);
 
   // Branch summary for the branch list view — respects cutoff filter
   const branchSummaries = useMemo(() => {
@@ -987,8 +999,9 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
         map[r.branchId].grossSales += r.grossSales || 0;
         map[r.branchId].totalStaffPay += r.totalStaffPay || 0;
         map[r.branchId].totalExpenses += r.totalExpenses || 0;
-        const sub = subLookup[`${r.branchId}::${group.label}`];
-        if (sub?.status === 'approved') map[r.branchId].approved += 1;
+        const effLabel = r.branchLabel || group.label;
+        const sub = subLookup[`${r.branchId}::${effLabel}`];
+        if (sub?.status === 'approved' || sub?.status === 'remitted') map[r.branchId].approved += 1;
         else if (sub?.status === 'rejected') map[r.branchId].rejected += 1;
         else map[r.branchId].pending += 1;
         // Only snapshot financials from a fully-completed week so the label always
@@ -996,12 +1009,12 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
         if (!latestSeen.has(r.branchId) && weekCompleted) {
           latestSeen.add(r.branchId);
           map[r.branchId].latestPeriodRoi = r.netRoi || 0;
-          map[r.branchId].latestPeriodLabel = group.label;
+          map[r.branchId].latestPeriodLabel = effLabel;
           map[r.branchId].latestGrossSales = r.grossSales || 0;
           map[r.branchId].latestStaffPay = r.totalStaffPay || 0;
           map[r.branchId].latestExpenses = r.totalExpenses || 0;
           map[r.branchId].latestVaultProvision = r.totalVaultProvision || 0;
-          const branchAdjs = adjustments.filter(a => a.branchId === r.branchId && a.periodLabel === group.label);
+          const branchAdjs = adjustments.filter(a => a.branchId === r.branchId && a.periodLabel === effLabel);
           const globalAdjs = branchAdjs.filter(a => !a.targetOwner || a.description === 'VAULT DEPOSIT');
           const ownerAdjs  = branchAdjs.filter(a => !!a.targetOwner && a.description !== 'VAULT DEPOSIT');
           map[r.branchId].latestAdjustments = globalAdjs.map(a => ({ description: a.description || 'Adjustment', amount: a.amount }));
@@ -1136,6 +1149,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
           const status = sub?.status ?? null;
           if (statusFilter === 'none') return status === null || status === 'submitted' || status === 'validated';
           if (statusFilter === 'for_verification') return status === 'for_verification';
+          if (statusFilter === 'approved') return status === 'approved' || status === 'remitted';
           return status === statusFilter;
         })
       })).filter(g => g.reports.length > 0);
@@ -1165,7 +1179,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
           if (g.label.toLowerCase().includes(q)) return true;
           if ((r.owners || []).some((o: any) => o.name.toLowerCase().includes(q))) return true;
           const sub = subLookup[`${r.branchId}::${g.label}`];
-          const statusStr = sub?.status === 'approved' ? 'remitted' : sub?.status === 'rejected' ? 'rejected' : sub?.status === 'submitted' ? 'submitted' : 'pending';
+          const statusStr = (sub?.status === 'approved' || sub?.status === 'remitted') ? 'remitted' : sub?.status === 'rejected' ? 'rejected' : sub?.status === 'submitted' ? 'submitted' : 'pending';
           return statusStr.includes(q);
         })
       })).filter(g => g.reports.length > 0);
@@ -1256,9 +1270,10 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
     const items: { report: any; group: any; sub: RemittanceSubmission | undefined; adjustedRoi: number }[] = [];
     groups.forEach(group => {
       group.reports.forEach((report: any) => {
-        const sub = subLookup[`${report.branchId}::${group.label}`];
-        if (sub?.status === 'approved' || sub?.status === 'rejected') return;
-        const rowAdj = adjustments.filter(a => a.branchId === report.branchId && a.periodLabel === group.label);
+        const effLabel = report.branchLabel || group.label;
+        const sub = subLookup[`${report.branchId}::${effLabel}`];
+        if (sub?.status === 'approved' || sub?.status === 'remitted' || sub?.status === 'rejected') return;
+        const rowAdj = adjustments.filter(a => a.branchId === report.branchId && a.periodLabel === effLabel);
         const totalGlobalAdj = rowAdj.filter(a => !a.targetOwner || a.description === 'VAULT DEPOSIT').reduce((s, a) => s + a.amount, 0);
         items.push({ report, group, sub, adjustedRoi: report.netRoi + totalGlobalAdj });
       });
@@ -1329,7 +1344,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
           const levyCut = levy ? Math.max(0, adjustedRoi) * (levy.percentage / 100) : 0;
           const distributableRoi = adjustedRoi - levyCut;
           const sub = subLookup[`${report.branchId}::${group.label}`];
-          const status = sub?.status === 'approved' ? 'REMITTED' : sub?.status === 'rejected' ? 'REJECTED' : sub?.status === 'submitted' ? 'SUBMITTED' : 'PENDING';
+          const status = (sub?.status === 'approved' || sub?.status === 'remitted') ? 'REMITTED' : sub?.status === 'rejected' ? 'REJECTED' : sub?.status === 'submitted' ? 'SUBMITTED' : 'PENDING';
 
           totalGross    += report.grossSales;
           totalSalary   += report.totalStaffPay;
@@ -1443,10 +1458,11 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
         if (!report) continue;
         if (group.weekEnd >= now) continue;
 
-        const sub = subLookup[`${branch.id}::${group.label}`];
+        const effLabel = report.branchLabel || group.label;
+        const sub = subLookup[`${branch.id}::${effLabel}`];
         const pureNetRoi = report.netRoi;
 
-        const branchAdjs = adjustments.filter(a => a.branchId === branch.id && a.periodLabel === group.label);
+        const branchAdjs = adjustments.filter(a => a.branchId === branch.id && a.periodLabel === effLabel);
         const globalAdj  = branchAdjs.filter(a => !a.targetOwner || a.description === 'VAULT DEPOSIT').reduce((s, a) => s + a.amount, 0);
         const ownerAdjs  = branchAdjs.filter(a => !!a.targetOwner && a.description !== 'VAULT DEPOSIT');
         const adjustedRoi = pureNetRoi + globalAdj;
@@ -1462,14 +1478,14 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
         });
 
         let status: 'remitted' | 'pending' | 'no_data' | 'nothing_to_remit';
-        if (sub?.status === 'approved')  status = 'remitted';
+        if (sub?.status === 'approved' || sub?.status === 'remitted')  status = 'remitted';
         else if (pureNetRoi <= 0)        status = 'nothing_to_remit';
         else if (!sub)                   status = 'no_data';
         else                             status = 'pending';
 
         rows.push({
           name: branch.name.replace(/BRANCH\s*-\s*/i, '').trim(),
-          period: group.label, status, distributableRoi,
+          period: effLabel, status, distributableRoi,
           ownerShares: status === 'remitted' ? ownerShares : [],
         });
         break; // most recent completed period only
@@ -1534,9 +1550,10 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
         if (group.weekEnd >= now) continue;
         const report = (group.reports as any[]).find((r: any) => r.branchId === branch.id);
         if (!report) continue;
-        const sub = subLookup[`${branch.id}::${group.label}`];
+        const effLabelOD = report.branchLabel || group.label;
+        const sub = subLookup[`${branch.id}::${effLabelOD}`];
         if (sub?.status !== 'approved') continue;
-        const branchAdjs = adjustments.filter(a => a.branchId === branch.id && a.periodLabel === group.label);
+        const branchAdjs = adjustments.filter(a => a.branchId === branch.id && a.periodLabel === effLabelOD);
         const globalAdj = branchAdjs.filter(a => !a.targetOwner || a.description === 'VAULT DEPOSIT').reduce((s, a) => s + a.amount, 0);
         const ownerAdjs  = branchAdjs.filter(a => !!a.targetOwner && a.description !== 'VAULT DEPOSIT');
         const adjustedRoi = report.netRoi + globalAdj;
@@ -1548,7 +1565,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
           const ownerAdj = ownerAdjs.filter(a => a.targetOwner === owner.name).reduce((s, a) => s + a.amount, 0);
           const share = distributableRoi * ((owner as any).percentage / totalPctA) + ownerAdj;
           if (share <= 0) continue;
-          result.push({ branchId: branch.id, branchName: branch.name.replace(/BRANCH\s*-\s*/i, '').trim(), periodLabel: group.label, ownerName: owner.name.trim(), amount: share });
+          result.push({ branchId: branch.id, branchName: branch.name.replace(/BRANCH\s*-\s*/i, '').trim(), periodLabel: effLabelOD, ownerName: owner.name.trim(), amount: share });
         }
       }
     }
@@ -1571,10 +1588,11 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
         if (!report) continue;
         if (group.weekEnd >= now) continue; // skip current / future
 
-        const sub = subLookup[`${branch.id}::${group.label}`];
+        const effLabelOR = report.branchLabel || group.label;
+        const sub = subLookup[`${branch.id}::${effLabelOR}`];
         if (sub?.status !== 'approved') break; // most recent period not remitted — stop
 
-        const branchAdjs = adjustments.filter(a => a.branchId === branch.id && a.periodLabel === group.label);
+        const branchAdjs = adjustments.filter(a => a.branchId === branch.id && a.periodLabel === effLabelOR);
         const globalAdj  = branchAdjs.filter(a => !a.targetOwner || a.description === 'VAULT DEPOSIT').reduce((s, a) => s + a.amount, 0);
         const ownerAdjs  = branchAdjs.filter(a => !!a.targetOwner && a.description !== 'VAULT DEPOSIT');
 
@@ -1591,7 +1609,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
           const key = owner.name.trim().toLowerCase();
           if (!ownerMap[key]) ownerMap[key] = { displayName: owner.name.trim(), totalShare: 0, entries: [] };
           ownerMap[key].totalShare += share;
-          ownerMap[key].entries.push({ branchName: report.branchName, period: group.label, share });
+          ownerMap[key].entries.push({ branchName: report.branchName, period: effLabelOR, share });
         }
         break; // only the most recent completed period per branch
       }
@@ -2402,9 +2420,9 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
 
                   /* ── Simplified card for portal/read-only users ── */
                   if (isReadOnly) {
-                    const statusLabel = sub?.status === 'approved' ? 'Remitted' : sub?.status === 'rejected' ? 'Rejected' : sub?.status === 'for_verification' ? 'For Review' : adjustedRoi <= 0 ? 'Nothing to Remit' : 'Pending';
-                    const statusColor = sub?.status === 'approved' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : sub?.status === 'rejected' ? 'bg-rose-100 text-rose-700 border-rose-200' : sub?.status === 'for_verification' ? 'bg-amber-100 text-amber-700 border-amber-200' : adjustedRoi <= 0 ? 'bg-slate-100 text-slate-500 border-slate-200' : 'bg-amber-50 text-amber-600 border-amber-200';
-                    const cardBorder = sub?.status === 'approved' ? 'border-emerald-200' : sub?.status === 'rejected' ? 'border-rose-200' : 'border-slate-100';
+                    const statusLabel = (sub?.status === 'approved' || sub?.status === 'remitted') ? 'Remitted' : sub?.status === 'rejected' ? 'Rejected' : sub?.status === 'for_verification' ? 'For Review' : adjustedRoi <= 0 ? 'Nothing to Remit' : 'Pending';
+                    const statusColor = (sub?.status === 'approved' || sub?.status === 'remitted') ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : sub?.status === 'rejected' ? 'bg-rose-100 text-rose-700 border-rose-200' : sub?.status === 'for_verification' ? 'bg-amber-100 text-amber-700 border-amber-200' : adjustedRoi <= 0 ? 'bg-slate-100 text-slate-500 border-slate-200' : 'bg-amber-50 text-amber-600 border-amber-200';
+                    const cardBorder = (sub?.status === 'approved' || sub?.status === 'remitted') ? 'border-emerald-200' : sub?.status === 'rejected' ? 'border-rose-200' : 'border-slate-100';
                     const totalDeductions = report.totalStaffPay + report.totalExpenses + report.totalVaultProvision;
                     const noteKey = `${report.branchId}::${effLabel}`;
                     const noteText = branchNotes[noteKey] || '';
@@ -2413,7 +2431,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
                     return (
                       <div key={`${report.branchId}-${effLabel}`} className={`bg-white rounded-2xl border ${cardBorder} shadow-sm overflow-hidden flex flex-col`}>
                         {/* Header */}
-                        <div className={`flex items-center justify-between px-5 py-4 ${sub?.status === 'approved' ? 'bg-emerald-50' : sub?.status === 'rejected' ? 'bg-rose-50' : 'bg-slate-50'}`}>
+                        <div className={`flex items-center justify-between px-5 py-4 ${(sub?.status === 'approved' || sub?.status === 'remitted') ? 'bg-emerald-50' : sub?.status === 'rejected' ? 'bg-rose-50' : 'bg-slate-50'}`}>
                           <div className="min-w-0">
                             <p className="text-sm font-black text-slate-900 uppercase tracking-tight leading-none truncate">{periodLabel}</p>
                             <p className="text-xs font-medium text-slate-400 mt-0.5">{report.reportIds.length} day{report.reportIds.length !== 1 ? 's' : ''}</p>
@@ -2467,14 +2485,14 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
 
                   return (
                     <div key={`${report.branchId}-${effLabel}`} id={cardId} className={`bg-white rounded-2xl shadow-sm overflow-hidden border flex flex-col ${
-                      sub?.status === 'approved'  ? 'border-emerald-300' :
+                      (sub?.status === 'approved' || sub?.status === 'remitted')  ? 'border-emerald-300' :
                       sub?.status === 'rejected'  ? 'border-rose-300' :
                       'border-slate-100'
                     }`}>
 
                       {/* Card header */}
                       <div className={`flex items-center justify-between px-6 py-4 border-b ${
-                        sub?.status === 'approved' ? 'bg-emerald-50 border-emerald-200' :
+                        (sub?.status === 'approved' || sub?.status === 'remitted') ? 'bg-emerald-50 border-emerald-200' :
                         sub?.status === 'rejected' ? 'bg-rose-50 border-rose-200' :
                         sub?.status === 'for_verification' ? 'bg-amber-50 border-amber-200' :
                         'bg-slate-50 border-slate-100'
@@ -2491,7 +2509,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
                         </div>
                         {/* Status indicator + mark remitted checkbox */}
                         <div className="flex items-center gap-3">
-                          {sub?.status === 'approved' && (
+                          {(sub?.status === 'approved' || sub?.status === 'remitted') && (
                             <div className="flex items-center gap-1.5">
                               <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                               <span className="text-xs font-black text-emerald-700 uppercase tracking-widest">{adjustedRoi <= 0 ? 'Nothing to Remit' : 'Remitted'}</span>
@@ -2517,7 +2535,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
                               </span>
                             </div>
                           )}
-                          {!isReadOnly && sub?.status === 'approved' && (
+                          {!isReadOnly && (sub?.status === 'approved' || sub?.status === 'remitted') && (
                             <div className="relative group">
                               <input
                                 type="checkbox"
@@ -2535,7 +2553,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
                               </span>
                             </div>
                           )}
-                          {!isReadOnly && sub?.status !== 'approved' && (
+                          {!isReadOnly && sub?.status !== 'approved' && sub?.status !== 'remitted' && (
                             <div className="relative group">
                               <input
                                 type="checkbox"
