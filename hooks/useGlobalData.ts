@@ -23,7 +23,7 @@ const COLS = {
         DB_COLUMNS.ADDRESS, DB_COLUMNS.PIN_LOCATION,
         DB_COLUMNS.SHIFT2_OPENING_TIME, DB_COLUMNS.SHIFT2_CLOSING_TIME,
         DB_COLUMNS.CONTACT_NUMBER,
-        DB_COLUMNS.OWNERS, DB_COLUMNS.OWNERS_HISTORY, DB_COLUMNS.GROUP_LEVY, DB_COLUMNS.RANKING_BOOST, DB_COLUMNS.REFRESH_SIGNAL, DB_COLUMNS.VAULT_ENABLED, DB_COLUMNS.COOP_OWNED, DB_COLUMNS.CUTOFF_HISTORY,
+        DB_COLUMNS.OWNERS, DB_COLUMNS.OWNERS_HISTORY, DB_COLUMNS.GROUP_LEVY, DB_COLUMNS.RANKING_BOOST, DB_COLUMNS.REFRESH_SIGNAL, DB_COLUMNS.VAULT_ENABLED, DB_COLUMNS.COOP_OWNED, DB_COLUMNS.CUTOFF_HISTORY, DB_COLUMNS.DISCOUNT_PERCENTAGE,
     ].join(','),
     employees: [
         DB_COLUMNS.ID, DB_COLUMNS.BRANCH_ID, DB_COLUMNS.NAME, DB_COLUMNS.FIRST_NAME,
@@ -280,6 +280,7 @@ export const useGlobalData = (auth: AuthState) => {
                 if (!raw) return [];
                 try { return typeof raw === 'string' ? JSON.parse(raw) : (Array.isArray(raw) ? raw : []); } catch { return []; }
             })(),
+            discountPercentage: db[DB_COLUMNS.DISCOUNT_PERCENTAGE] != null ? Number(db[DB_COLUMNS.DISCOUNT_PERCENTAGE]) : null,
             ownersHistory: (() => {
                 const raw = db[DB_COLUMNS.OWNERS_HISTORY];
                 if (!raw) return [];

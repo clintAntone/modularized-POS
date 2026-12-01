@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useCallback } from 'react';
-import { Service } from '../../../../types';
+import { Branch, Service } from '../../../../types';
 import { playSound } from '../../../../lib/audio';
 import { POSMode } from '../POSSection';
 import { PWD_BASE_THRESHOLD, PWD_DISCOUNT_HIGH, PWD_DISCOUNT_LOW } from '../../../../lib/payroll';
@@ -16,6 +16,7 @@ interface POSSummaryProps {
     onAbort: () => void;
     primaryRole: 'THERAPIST' | 'BONESETTER';
     isPaymongoEnabled?: boolean;
+    branch?: Branch;
 }
 
 export const POSSummary: React.FC<POSSummaryProps> = (props) => {
@@ -24,7 +25,12 @@ export const POSSummary: React.FC<POSSummaryProps> = (props) => {
 
     const currentBasePrice = useMemo(() => standardServices.reduce((sum, s) => sum + (Number(s.price) || 0), 0), [standardServices]);
 
-    const pwdDiscount = useMemo(() => (props.formData.is_pwd_senior && currentBasePrice > 0) ? (currentBasePrice > PWD_BASE_THRESHOLD ? PWD_DISCOUNT_HIGH : PWD_DISCOUNT_LOW) : 0, [props.formData.is_pwd_senior, currentBasePrice]);
+    const pwdDiscount = useMemo(() => {
+        if (!props.formData.is_pwd_senior || currentBasePrice <= 0) return 0;
+        if (props.branch?.discountPercentage != null && props.branch.discountPercentage > 0)
+            return Math.floor(currentBasePrice * (props.branch.discountPercentage / 100));
+        return currentBasePrice > PWD_BASE_THRESHOLD ? PWD_DISCOUNT_HIGH : PWD_DISCOUNT_LOW;
+    }, [props.formData.is_pwd_senior, currentBasePrice, props.branch?.discountPercentage]);
 
     const maxDiscount = currentBasePrice - pwdDiscount;
     const manualDiscount = Math.max(0, Number(props.formData.discount || 0));

@@ -347,6 +347,39 @@ export const BranchEditor: React.FC<BranchEditorProps> = ({
                       </div>
                     )}
 
+                    <div className="bg-white rounded-2xl border border-slate-100 p-5 space-y-1.5">
+                        <p className="text-xs font-black text-slate-800 uppercase tracking-widest">PWD / Senior Discount</p>
+                        <p className="text-xs text-slate-400 font-medium">
+                            {localBranch.discountPercentage ? `${localBranch.discountPercentage}% applied when PWD/Senior is toggled in POS` : 'Uses default fixed amounts (₱50 / ₱100) when not set'}
+                        </p>
+                        <div className="flex items-center gap-2 pt-1">
+                            <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="1"
+                                disabled={isReadOnly}
+                                value={localBranch.discountPercentage ?? ''}
+                                onChange={e => {
+                                    const val = e.target.value === '' ? null : Math.min(100, Math.max(0, Number(e.target.value)));
+                                    handleUpdateLocal({ discountPercentage: val });
+                                }}
+                                placeholder="e.g. 10"
+                                className="w-28 px-3 py-2 rounded-lg text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 outline-none focus:border-emerald-400 disabled:opacity-40 tabular-nums"
+                            />
+                            <span className="text-xs font-semibold text-slate-400">%</span>
+                            {localBranch.discountPercentage != null && (
+                                <button
+                                    disabled={isReadOnly}
+                                    onClick={() => handleUpdateLocal({ discountPercentage: null })}
+                                    className="text-xs font-semibold text-rose-500 hover:text-rose-400 transition-colors disabled:opacity-40"
+                                >
+                                    Clear
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
                     <div className="bg-white rounded-2xl border border-slate-100 p-5 flex items-center justify-between gap-4">
                         <div>
                             <p className="text-xs font-black text-slate-800 uppercase tracking-widest">Cooperative Owned</p>

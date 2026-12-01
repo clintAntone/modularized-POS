@@ -693,14 +693,14 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
       } catch { /* fallback */ }
 
       const SCALE  = 2;
-      const W      = 900;
+      const W      = 720;
       const CX     = W / 2;
       const PAD    = 48;
       const ROW_H  = 62;
       const LOGO_S = 140;
 
-      // Header: logo(140) + gap(16) + subtitle(18) + gap(8) + "OF"(18) + gap(4) + "HILOT CENTER"(56)
-      const HEADER_H = LOGO_S + 16 + 18 + 8 + 18 + 4 + 56 + 32;
+      // Header: logo(140) + gap(20) + subtitle(17) + gap(5) + "OF"(14) + gap(6) + "HILOT CENTER"(52) + gap(16) + month(22) + gap(22)
+      const HEADER_H = LOGO_S + 20 + 17 + 5 + 14 + 6 + 52 + 16 + 22 + 22;
       const H = PAD + HEADER_H + 14 + 20 + 6 + (top10DisplayList.length * ROW_H) + PAD;
 
       const canvas = document.createElement('canvas');
@@ -755,16 +755,25 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
       ctx.fillStyle = '#ffffff';
       ctx.font      = `700 52px ${F}`;
       ctx.fillText('HILOT CENTER', CX, y);
-      y += 100;
+      y += 68;
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.font      = `600 22px ${F}`;
+      ctx.fillText(`${MONTHS[top10Month].toUpperCase()} ${top10Year}`, CX, y);
+      y += 56;
 
       // ── Column headers ───────────────────────────────────────
+      const RANK_W = 100;
+      const RANK_RIGHT = PAD + RANK_W; // right-align rank numbers/header to this x
+      const BRANCH_CX = CX;
+
       ctx.fillStyle    = '#f59e0b';
       ctx.font         = `400 12px ${F}`;
       ctx.textBaseline = 'alphabetic';
-      ctx.textAlign    = 'left';
-      ctx.fillText('RANK', PAD, y);
+      ctx.textAlign    = 'right';
+      ctx.fillText('RANK', RANK_RIGHT, y);
       ctx.textAlign = 'center';
-      ctx.fillText('BRANCH', W / 2 + 40, y);
+      ctx.fillText('BRANCH', BRANCH_CX, y);
       y += 10;
 
       // ── Divider ──────────────────────────────────────────────
@@ -774,7 +783,6 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
       y += 16;
 
       // ── Rows ─────────────────────────────────────────────────
-      const RANK_W = 100;
       top10DisplayList.forEach((d, i) => {
         const baseY = y + ROW_H * 0.66;
 
@@ -785,17 +793,21 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
           ctx.beginPath(); ctx.moveTo(PAD, y); ctx.lineTo(W - PAD, y); ctx.stroke();
         }
 
-        // Rank number
+        // Size tiers: rank 1 > 2 > 3 > 4+
+        const rankSize   = i === 0 ? 42 : i === 1 ? 36 : i === 2 ? 30 : 24;
+        const branchSize = i === 0 ? 32 : i === 1 ? 28 : i === 2 ? 24 : 20;
+
+        // Rank number — right-aligned so 1–9 and 10–20 share the same right edge
         ctx.fillStyle    = '#ffffff';
-        ctx.font         = `700 30px ${F}`;
-        ctx.textAlign    = 'left';
+        ctx.font         = `700 ${rankSize}px ${F}`;
+        ctx.textAlign    = 'right';
         ctx.textBaseline = 'alphabetic';
-        ctx.fillText(`${i + 1}`, PAD, baseY);
+        ctx.fillText(`${i + 1}`, RANK_RIGHT, baseY);
 
         // Branch name — regular weight
-        ctx.font      = `400 24px ${F}`;
+        ctx.font      = `400 ${branchSize}px ${F}`;
         ctx.textAlign = 'center';
-        ctx.fillText(d.shortName.toUpperCase(), PAD + RANK_W + (W - PAD - RANK_W - PAD) / 2, baseY);
+        ctx.fillText(d.shortName.toUpperCase(), BRANCH_CX, baseY);
 
         y += ROW_H;
       });

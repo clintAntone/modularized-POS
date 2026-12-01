@@ -297,6 +297,7 @@ export const POSRegistryForm: React.FC<POSRegistryFormProps> = (props) => {
                     onAbort={props.onAbort}
                     primaryRole={primaryRole}
                     isPaymongoEnabled={props.isPaymongoEnabled}
+                    branch={props.branch}
                 />
             </div>
 

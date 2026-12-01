@@ -67,6 +67,7 @@ export const DB_COLUMNS = {
   VAULT_ENABLED: 'vault_enabled',
   COOP_OWNED: 'coop_owned',
   CUTOFF_HISTORY: 'cutoff_history',
+  DISCOUNT_PERCENTAGE: 'discount_percentage',
 
   // Transactions
   CLIENT_NAME: 'client_name',

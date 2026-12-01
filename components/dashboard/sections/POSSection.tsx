@@ -258,10 +258,16 @@ export const POSSection: React.FC<POSSectionProps> = ({ user, branch, isRelief =
         const correctionBasePrice = activeServices
             .filter(s => selected_service_ids.includes(s.id))
             .reduce((sum, s) => sum + (Number(s.price) || 0), 0);
-        const isPwdSenior = tx.discount >= 50 && (tx.discount === 50 || tx.discount === 100 || (tx.discount % 50 === 0));
-        const inferredPwdDiscount = isPwdSenior && correctionBasePrice > 0
-            ? (correctionBasePrice > PWD_BASE_THRESHOLD ? PWD_DISCOUNT_HIGH : PWD_DISCOUNT_LOW)
+        // Infer whether the original transaction used the PWD/Senior toggle.
+        // If the branch uses a percentage discount, check if tx.discount matches that computed amount.
+        // Otherwise fall back to the fixed ₱50/₱100 heuristic.
+        const expectedPwdDiscount = correctionBasePrice > 0
+            ? (branch.discountPercentage != null && branch.discountPercentage > 0
+                ? Math.floor(correctionBasePrice * (branch.discountPercentage / 100))
+                : (correctionBasePrice > PWD_BASE_THRESHOLD ? PWD_DISCOUNT_HIGH : PWD_DISCOUNT_LOW))
             : 0;
+        const isPwdSenior = expectedPwdDiscount > 0 && tx.discount >= expectedPwdDiscount;
+        const inferredPwdDiscount = isPwdSenior ? expectedPwdDiscount : 0;
         const manualDiscount = Math.max(0, (tx.discount || 0) - inferredPwdDiscount);
 
         setFormData({
@@ -339,7 +345,11 @@ export const POSSection: React.FC<POSSectionProps> = ({ user, branch, isRelief =
             : manilaTimestamp;
 
         const currentBasePrice = standardServices.reduce((sum, s) => sum + (Number(s.price) || 0), 0);
-        const pwdDiscount = (formData.is_pwd_senior && currentBasePrice > 0) ? (currentBasePrice > PWD_BASE_THRESHOLD ? PWD_DISCOUNT_HIGH : PWD_DISCOUNT_LOW) : 0;
+        const pwdDiscount = (formData.is_pwd_senior && currentBasePrice > 0)
+            ? (branch.discountPercentage != null && branch.discountPercentage > 0
+                ? Math.floor(currentBasePrice * (branch.discountPercentage / 100))
+                : (currentBasePrice > PWD_BASE_THRESHOLD ? PWD_DISCOUNT_HIGH : PWD_DISCOUNT_LOW))
+            : 0;
         const totalDiscount = Math.min(currentBasePrice, Number(formData.discount || 0) + pwdDiscount);
         const totalCalculated = Math.max(0, currentBasePrice - totalDiscount);
 
@@ -874,7 +884,10 @@ export const POSSection: React.FC<POSSectionProps> = ({ user, branch, isRelief =
                 const _stdSvcs = activeServices.filter(s => formData.selected_service_ids.includes(s.id));
                 const _base = _stdSvcs.reduce((sum, s) => sum + (Number(s.price) || 0), 0);
                 const _pwdDisc = (formData.is_pwd_senior && _base > 0)
-                    ? (_base > PWD_BASE_THRESHOLD ? PWD_DISCOUNT_HIGH : PWD_DISCOUNT_LOW) : 0;
+                    ? (branch.discountPercentage != null && branch.discountPercentage > 0
+                        ? Math.floor(_base * (branch.discountPercentage / 100))
+                        : (_base > PWD_BASE_THRESHOLD ? PWD_DISCOUNT_HIGH : PWD_DISCOUNT_LOW))
+                    : 0;
                 const _totalDisc = Math.min(_base, Math.max(0, formData.discount || 0) + _pwdDisc);
                 const _newTotal = Math.max(0, _base - _totalDisc);
                 const requiresClientApproval = true;
@@ -908,7 +921,10 @@ export const POSSection: React.FC<POSSectionProps> = ({ user, branch, isRelief =
                 const loyServices = activeServices.filter(s => formData.loyalty_service_ids.includes(s.id));
                 const basePrice = stdServices.reduce((sum, s) => sum + (Number(s.price) || 0), 0);
                 const pwdDiscount = (formData.is_pwd_senior && basePrice > 0)
-                    ? (basePrice > PWD_BASE_THRESHOLD ? PWD_DISCOUNT_HIGH : PWD_DISCOUNT_LOW) : 0;
+                    ? (branch.discountPercentage != null && branch.discountPercentage > 0
+                        ? Math.floor(basePrice * (branch.discountPercentage / 100))
+                        : (basePrice > PWD_BASE_THRESHOLD ? PWD_DISCOUNT_HIGH : PWD_DISCOUNT_LOW))
+                    : 0;
                 const totalDiscount = Math.min(basePrice, (formData.discount || 0) + pwdDiscount);
                 const total = Math.max(0, basePrice - totalDiscount);
                 const serviceName = [
