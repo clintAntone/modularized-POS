@@ -163,7 +163,7 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
   const [top10Year,  setTop10Year]  = useState(getManilaYear());
   const [top10PickerOpen, setTop10PickerOpen] = useState(false);
   const [rankingTab, setRankingTab] = useState<'standard' | 'adjusted'>('adjusted');
-  const [selectedRankBranch, setSelectedRankBranch] = useState<string | null>(null); // shortName or group label
+  const [selectedRankBranches, setSelectedRankBranches] = useState<Set<string>>(new Set());
   const [isExporting, setIsExporting] = useState(false);
   const top10PickerRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
@@ -337,7 +337,7 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
   // Includes snapshot columns stamped at approval time — used directly in Adjusted ranking.
   // Submissions approved before snapshot migration have gross_sales=0; those fall back to
   // the report+adjustments join path so old data still renders correctly.
-  const { data: remittanceSubmissions = [], isFetching: fetchingSubmissions } = useQuery<{ branchId: string; periodLabel: string; submittedAt: string; grossSales: number; salary: number; expenses: number; adjustedRoi: number }[]>({
+  const { data: remittanceSubmissions = [], isFetching: fetchingSubmissions } = useQuery<{ branchId: string; periodLabel: string; submittedAt: string; grossSales: number; salary: number; expenses: number; adjustedRoi: number; personalAdjTotal: number }[]>({
     queryKey: ['analytics_remittances_v2', top10Year],
     enabled: mode === 'chart' && rankingTab === 'adjusted',
     refetchOnWindowFocus: false,
@@ -348,7 +348,7 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
       while (true) {
         const { data, error } = await supabase
           .from(DB_TABLES.REMITTANCE_SUBMISSIONS)
-          .select('branch_id, period_label, submitted_at, gross_sales, salary, expenses, adjusted_roi')
+          .select('branch_id, period_label, submitted_at, gross_sales, salary, expenses, adjusted_roi, adjustments')
           .eq('status', 'approved')
           .gte('submitted_at', `${top10Year - 1}-07-01`)
           .lte('submitted_at', `${top10Year + 1}-01-31`)
@@ -366,6 +366,14 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
         salary: Number(r.salary ?? 0),
         expenses: Number(r.expenses ?? 0),
         adjustedRoi: Number(r.adjusted_roi ?? 0),
+        // Sum of personal (owner-targeted) adjustments from the JSONB snapshot — used to
+        // strip personal amounts from adjusted_roi so it matches "ADJUSTED ROI" in RemittanceSection
+        personalAdjTotal: (() => {
+          const adjs: { amount: number; target_owner?: string | null; description?: string }[] = Array.isArray(r.adjustments) ? r.adjustments : [];
+          return adjs
+            .filter(a => !!a.target_owner && a.description !== 'VAULT DEPOSIT' && !/[→←]/.test(a.description ?? ''))
+            .reduce((s, a) => s + Number(a.amount ?? 0), 0);
+        })(),
       }));
     },
     staleTime: 0,
@@ -373,7 +381,7 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
   });
 
   // All remittance adjustments for the year — used to compute actual adjusted ROI per period
-  const { data: top10Adjustments = [], isFetching: fetchingAdjustments } = useQuery<{ branchId: string; periodLabel: string; amount: number }[]>({
+  const { data: top10Adjustments = [], isFetching: fetchingAdjustments } = useQuery<{ branchId: string; periodLabel: string; amount: number; targetOwner: string | null }[]>({
     queryKey: ['analytics_remit_adjustments_v2', top10Year],
     enabled: mode === 'chart' && rankingTab === 'adjusted',
     refetchOnWindowFocus: false,
@@ -384,15 +392,15 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
         .gte(DB_COLUMNS.CREATED_AT, `${top10Year}-01-01`)
         .lte(DB_COLUMNS.CREATED_AT, `${top10Year + 1}-01-15`);
       // Exclude vault deposits and owner-transfer records (description contains → or ←).
-      // Owner transfers are pairs that net to zero; excluding them avoids noise.
-      // Branch-level adjustments with a target_owner (e.g. "RENT AND BILLS" assigned to
-      // a specific owner) ARE included — they represent real branch costs.
+      // Personal owner adjustments (target_owner set) are kept in the array so the detail
+      // panel can distinguish global vs personal, but they are excluded from adjTotal.
       return (data || [])
         .filter((r: any) => r.description !== 'VAULT DEPOSIT' && !/[→←]/.test(r.description))
         .map((r: any) => ({
           branchId: r.branch_id,
           periodLabel: r.period_label,
           amount: Number(r.amount ?? 0),
+          targetOwner: r.target_owner ?? null,
         }));
     },
     staleTime: 0,
@@ -559,102 +567,122 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
     return merged.sort((a, b) => b.score - a.score);
   }, [activeBranches, top10Reports, top10Adjustments, remittanceSubmissions, top10Year, top10Month]);
 
-  // Per-period detail for the clicked branch in the ranking list
-  const selectedRankDetail = useMemo(() => {
-    if (!selectedRankBranch) return null;
+  // Per-period detail for each open branch in the ranking list
+  const selectedRankDetails = useMemo(() => {
+    const result = new Map<string, { totalGross: number; totalStaff: number; totalExp: number; totalNet: number; adjTotal: number; periods: { label: string; gross: number; staff: number; exp: number; net: number; adj: number }[] }>();
+    if (selectedRankBranches.size === 0) return result;
+
     const listData = rankingTab === 'adjusted' ? top10DataRemittance : top10Data;
-    const entry = listData.find(d => d.shortName === selectedRankBranch);
-    if (!entry) return null;
-
-    if (rankingTab === 'standard') {
-      // Group all reports by period (week) for the branch(es)
-      const branchIds = entry.branchIds;
-      const monthReports = top10Reports.filter(r =>
-        branchIds.includes(r.branchId) && r.reportDate.startsWith(top10MonthStr)
-      );
-      const totalGross = monthReports.reduce((s, r) => s + r.grossSales, 0);
-      const totalStaff = monthReports.reduce((s, r) => s + r.totalStaffPay, 0);
-      const totalExp   = monthReports.reduce((s, r) => s + r.totalExpenses, 0);
-      const totalNet   = monthReports.reduce((s, r) => s + r.grossSales - r.totalStaffPay - r.totalExpenses, 0);
-      return { totalGross, totalStaff, totalExp, totalNet, adjTotal: 0, periods: [] as { label: string; gross: number; staff: number; exp: number; net: number; adj: number }[] };
-    }
-
-    // Adjusted tab — snapshot when grossSales > 0, fallback for older submissions
     const subMap = new Map(remittanceSubmissions.map(s => [`${s.branchId}::${s.periodLabel}`, s]));
+    // Global adj only (no personal owner-targeted) — used for fallback (non-snapshot) branches
     const adjMap = new Map<string, number>();
     top10Adjustments.forEach(a => {
+      if (a.targetOwner) return;
       const key = `${a.branchId}::${a.periodLabel}`;
       adjMap.set(key, (adjMap.get(key) ?? 0) + a.amount);
     });
+    // personalAdjTotal per submission — keyed branchId::periodLabel, from JSONB snapshot
+    const personalAdjByPeriod = new Map<string, number>();
+    remittanceSubmissions.forEach(s => {
+      if (s.personalAdjTotal !== 0)
+        personalAdjByPeriod.set(`${s.branchId}::${s.periodLabel}`, s.personalAdjTotal);
+    });
     const branchById = new Map<string, Branch>(activeBranches.map(b => [b.id, b]));
 
-    type PeriodAccum = {
-      label: string; weekStart: Date;
-      snapGross: number; snapSalary: number; snapExp: number; snapAdjRoi: number; snapBranchIds: Set<string>;
-      fallGross: number; fallStaff: number; fallExp: number; fallNet: number;
-    };
-    const periodMap = new Map<string, PeriodAccum>();
-    const snapTracker = new Set<string>(); // "branchId::label" to avoid double-counting snapshot
+    for (const shortName of selectedRankBranches) {
+      const entry = listData.find(d => d.shortName === shortName);
+      if (!entry) continue;
 
-    top10Reports.forEach(report => {
-      if (!entry.branchIds.includes(report.branchId)) return;
-      const branch = branchById.get(report.branchId);
-      if (!branch) return;
-
-      const { label, weekStart } = getWeekRange(parseReportDate(report.reportDate), branch);
-      const periodEnd = parsePeriodEnd(label, top10Year);
-      if (!periodEnd || periodEnd.getFullYear() !== top10Year || periodEnd.getMonth() !== top10Month) return;
-
-      const sub = subMap.get(`${report.branchId}::${label}`);
-      if (!sub) return;
-
-      if (!periodMap.has(label)) {
-        periodMap.set(label, { label, weekStart, snapGross: 0, snapSalary: 0, snapExp: 0, snapAdjRoi: 0, snapBranchIds: new Set(), fallGross: 0, fallStaff: 0, fallExp: 0, fallNet: 0 });
+      if (rankingTab === 'standard') {
+        const monthReports = top10Reports.filter(r =>
+          entry.branchIds.includes(r.branchId) && r.reportDate.startsWith(top10MonthStr)
+        );
+        result.set(shortName, {
+          totalGross: monthReports.reduce((s, r) => s + r.grossSales, 0),
+          totalStaff: monthReports.reduce((s, r) => s + r.totalStaffPay, 0),
+          totalExp:   monthReports.reduce((s, r) => s + r.totalExpenses, 0),
+          totalNet:   monthReports.reduce((s, r) => s + r.grossSales - r.totalStaffPay - r.totalExpenses, 0),
+          adjTotal: 0,
+          periods: [],
+        });
+        continue;
       }
-      const p = periodMap.get(label)!;
 
-      if (sub.grossSales > 0) {
-        const snapKey = `${report.branchId}::${label}`;
-        if (!snapTracker.has(snapKey)) {
-          snapTracker.add(snapKey);
-          p.snapGross   += sub.grossSales;
-          p.snapSalary  += sub.salary;
-          p.snapExp     += sub.expenses;
-          p.snapAdjRoi  += sub.adjustedRoi;
-          p.snapBranchIds.add(report.branchId);
+      type PeriodAccum = {
+        label: string; weekStart: Date;
+        snapGross: number; snapSalary: number; snapExp: number; snapAdjRoi: number; snapBranchIds: Set<string>;
+        fallGross: number; fallStaff: number; fallExp: number; fallNet: number;
+      };
+      const periodMap = new Map<string, PeriodAccum>();
+      const snapTracker = new Set<string>();
+
+      top10Reports.forEach(report => {
+        if (!entry.branchIds.includes(report.branchId)) return;
+        const branch = branchById.get(report.branchId);
+        if (!branch) return;
+        const { label, weekStart } = getWeekRange(parseReportDate(report.reportDate), branch);
+        const periodEnd = parsePeriodEnd(label, top10Year);
+        if (!periodEnd || periodEnd.getFullYear() !== top10Year || periodEnd.getMonth() !== top10Month) return;
+        const sub = subMap.get(`${report.branchId}::${label}`);
+        if (!sub) return;
+        if (!periodMap.has(label)) {
+          periodMap.set(label, { label, weekStart, snapGross: 0, snapSalary: 0, snapExp: 0, snapAdjRoi: 0, snapBranchIds: new Set(), fallGross: 0, fallStaff: 0, fallExp: 0, fallNet: 0 });
         }
-      } else {
-        p.fallGross += report.grossSales;
-        p.fallStaff += report.totalStaffPay;
-        p.fallExp   += report.totalExpenses;
-        p.fallNet   += report.grossSales - report.totalStaffPay - report.totalExpenses;
-      }
-    });
-
-    const periods = Array.from(periodMap.values())
-      .sort((a, b) => a.weekStart.getTime() - b.weekStart.getTime())
-      .map(p => {
-        const snapNet = p.snapGross - p.snapSalary - p.snapExp;
-        const snapAdj = p.snapAdjRoi - snapNet;
-        const fallAdj = entry.branchIds.reduce((s, id) => {
-          if (p.snapBranchIds.has(id)) return s; // snapshot branch — adj already in snapAdjRoi
-          return s + (adjMap.get(`${id}::${p.label}`) ?? 0);
-        }, 0);
-        const gross = p.snapGross + p.fallGross;
-        const staff = p.snapSalary + p.fallStaff;
-        const exp   = p.snapExp   + p.fallExp;
-        const net   = snapNet     + p.fallNet;
-        const adj   = snapAdj     + fallAdj;
-        return { label: p.label, gross, staff, exp, net, adj };
+        const p = periodMap.get(label)!;
+        if (sub.grossSales > 0) {
+          const snapKey = `${report.branchId}::${label}`;
+          if (!snapTracker.has(snapKey)) {
+            snapTracker.add(snapKey);
+            p.snapGross  += sub.grossSales;
+            p.snapSalary += sub.salary;
+            p.snapExp    += sub.expenses;
+            p.snapAdjRoi += sub.adjustedRoi;
+            p.snapBranchIds.add(report.branchId);
+          }
+        } else {
+          p.fallGross += report.grossSales;
+          p.fallStaff += report.totalStaffPay;
+          p.fallExp   += report.totalExpenses;
+          p.fallNet   += report.grossSales - report.totalStaffPay - report.totalExpenses;
+        }
       });
 
-    const totalGross = periods.reduce((s, p) => s + p.gross, 0);
-    const totalStaff = periods.reduce((s, p) => s + p.staff, 0);
-    const totalExp   = periods.reduce((s, p) => s + p.exp, 0);
-    const totalNet   = periods.reduce((s, p) => s + p.net, 0);
-    const adjTotal   = periods.reduce((s, p) => s + p.adj, 0);
-    return { totalGross, totalStaff, totalExp, totalNet, adjTotal, periods };
-  }, [selectedRankBranch, rankingTab, top10Data, top10DataRemittance, top10Reports, top10Adjustments, remittanceSubmissions, activeBranches, top10Year, top10Month, top10MonthStr]);
+      const periods = Array.from(periodMap.values())
+        .sort((a, b) => a.weekStart.getTime() - b.weekStart.getTime())
+        .map(p => {
+          const snapNet = p.snapGross - p.snapSalary - p.snapExp;
+          // Strip personal owner adjustments from sub.adjustedRoi using the JSONB snapshot,
+          // so the per-period net matches "ADJUSTED ROI" shown in RemittanceSection.
+          const personalAdj = entry.branchIds.reduce((s, id) => {
+            if (!p.snapBranchIds.has(id)) return s;
+            return s + (personalAdjByPeriod.get(`${id}::${p.label}`) ?? 0);
+          }, 0);
+          const snapAdj = (p.snapAdjRoi - personalAdj) - snapNet;
+          const fallAdj = entry.branchIds.reduce((s, id) => {
+            if (p.snapBranchIds.has(id)) return s;
+            return s + (adjMap.get(`${id}::${p.label}`) ?? 0);
+          }, 0);
+          return {
+            label: p.label,
+            gross: p.snapGross + p.fallGross,
+            staff: p.snapSalary + p.fallStaff,
+            exp:   p.snapExp   + p.fallExp,
+            net:   snapNet     + p.fallNet,
+            adj:   snapAdj     + fallAdj,
+          };
+        });
+
+      result.set(shortName, {
+        totalGross: periods.reduce((s, p) => s + p.gross, 0),
+        totalStaff: periods.reduce((s, p) => s + p.staff, 0),
+        totalExp:   periods.reduce((s, p) => s + p.exp, 0),
+        totalNet:   periods.reduce((s, p) => s + p.net, 0),
+        adjTotal:   periods.reduce((s, p) => s + p.adj, 0),
+        periods,
+      });
+    }
+    return result;
+  }, [selectedRankBranches, rankingTab, top10Data, top10DataRemittance, top10Reports, top10Adjustments, remittanceSubmissions, activeBranches, top10Year, top10Month, top10MonthStr]);
 
   const availableYears = useMemo(() => {
     const s = new Set<number>([getManilaYear()]);
@@ -966,7 +994,7 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
                   setIsRefreshing(true);
                   playSound('click');
                   await queryClient.invalidateQueries({ queryKey: ['analytics_top10_reports', top10MonthStr] });
-                  await queryClient.invalidateQueries({ queryKey: ['analytics_remittances', top10Year] });
+                  await queryClient.invalidateQueries({ queryKey: ['analytics_remittances_v2', top10Year] });
                   await queryClient.invalidateQueries({ queryKey: ['analytics_remit_adjustments_v2', top10Year] });
                   await queryClient.invalidateQueries({ queryKey: ['analytics_week_reports', week.start, week.end] });
                   setIsRefreshing(false);
@@ -997,7 +1025,7 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
                 </button>
 
                 {top10PickerOpen && (
-                  <div className="absolute left-0 top-[calc(100%+8px)] z-[200] bg-white border border-slate-200 rounded-2xl shadow-xl p-3 w-56 animate-in zoom-in-95 fade-in duration-150 origin-top-left">
+                  <div className="absolute right-0 top-[calc(100%+8px)] z-[200] bg-white border border-slate-200 rounded-2xl shadow-xl p-3 w-56 animate-in zoom-in-95 fade-in duration-150 origin-top-right">
                     {/* Year row */}
                     <div className="flex items-center gap-1 mb-2.5">
                       {availableYears.map(y => (
@@ -1144,9 +1172,10 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
                             <div className="flex-1 h-px bg-slate-100" />
                           </div>
                         )}
+                        <div className={`rounded-2xl border transition-all ${rowBg} ${!isTop20 ? 'opacity-30' : ''} ${selectedRankBranches.has(d.shortName) ? 'shadow-md' : ''}`}>
                         <div
-                          className={`flex items-center gap-4 px-4 py-2.5 rounded-2xl border transition-all cursor-pointer hover:shadow-md ${rowBg} ${!isTop20 ? 'opacity-30' : ''}`}
-                          onClick={() => { setSelectedRankBranch(prev => prev === d.shortName ? null : d.shortName); playSound('click'); }}
+                          className="flex items-center gap-4 px-4 py-2.5 cursor-pointer"
+                          onClick={() => { setSelectedRankBranches(prev => { const next = new Set(prev); next.has(d.shortName) ? next.delete(d.shortName) : next.add(d.shortName); return next; }); playSound('click'); }}
                         >
                           {/* Rank */}
                           <div className="w-8 shrink-0 flex items-center justify-center">
@@ -1159,7 +1188,7 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between gap-2 mb-1">
                               <div className="flex flex-col gap-0.5 min-w-0">
-                                <p className={`font-black uppercase leading-tight ${rank <= 3 ? 'text-sm text-white' : isTop20 ? 'text-xs text-slate-700' : 'text-xs text-slate-400'}`}>
+                                <p className={`font-black uppercase leading-tight ${rank <= 3 ? 'text-sm text-white' : isTop20 ? 'text-xs text-slate-700' : 'text-xs text-slate-600'}`}>
                                   {d.shortName}
                                 </p>
                                 <div className="flex items-center gap-1 flex-wrap">
@@ -1168,9 +1197,14 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
                                       +{d.rankingBoost}% boost
                                     </span>
                                   )}
+                                  {(d as any).periods != null && (d as any).periods < 4 && (
+                                    <span className="inline-flex items-center gap-0.5 text-[10px] font-black uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-600 leading-none" title={`Only ${(d as any).periods} period${(d as any).periods !== 1 ? 's' : ''} — fewer than 4 weeks of data`}>
+                                      ⚠ {(d as any).periods}w
+                                    </span>
+                                  )}
                                 </div>
                               </div>
-                              <p className={`font-black tabular-nums shrink-0 ${rank <= 3 ? 'text-sm text-white' : isTop20 ? 'text-xs text-slate-600' : 'text-xs text-slate-300'}`}>
+                              <p className={`font-black tabular-nums shrink-0 ${rank <= 3 ? 'text-sm text-white' : isTop20 ? 'text-xs text-slate-600' : 'text-xs text-slate-500'}`}>
                                 ₱{Math.round(displayScore).toLocaleString()}
                               </p>
                             </div>
@@ -1217,48 +1251,41 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
                             )}
                           </div>
                         </div>
-                        {/* Detail panel — shown when this row is selected */}
-                        {selectedRankBranch === d.shortName && selectedRankDetail && (() => {
-                          const det = selectedRankDetail;
+                        {/* Detail panel — expands inside the same card */}
+                        {selectedRankBranches.has(d.shortName) && selectedRankDetails.has(d.shortName) && (() => {
+                          const det = selectedRankDetails.get(d.shortName)!;
                           const fmt = (n: number) => `₱${Math.round(n).toLocaleString()}`;
+                          const isDark = rank <= 3;
                           return (
-                            <div className="mx-1 mb-1 rounded-xl border border-slate-200 bg-slate-50 overflow-hidden text-xs">
+                            <div className={`border-t text-xs animate-in slide-in-from-top-1 duration-200 ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
                               {/* Summary totals */}
-                              <div className="grid grid-cols-4 divide-x divide-slate-200 border-b border-slate-200">
-                                {[
-                                  { label: 'Gross Sales', value: det.totalGross, color: 'text-emerald-700' },
-                                  { label: 'Staff Payroll', value: -det.totalStaff, color: 'text-rose-500' },
-                                  { label: 'Expenses', value: -det.totalExp, color: 'text-rose-500' },
-                                  { label: 'Net ROI', value: det.totalNet, color: det.totalNet >= 0 ? 'text-indigo-600' : 'text-rose-600' },
-                                ].map(col => (
-                                  <div key={col.label} className="flex flex-col items-center py-2.5 px-2 gap-0.5">
-                                    <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide">{col.label}</span>
+                              <div className={`grid grid-cols-2 divide-x ${isDark ? 'divide-slate-700' : 'divide-slate-100'}`}>
+                                {(() => {
+                                  const remittedRoi = det.totalNet + det.adjTotal;
+                                  return [
+                                    { label: 'Gross Sales',  value: det.totalGross, color: isDark ? 'text-emerald-400' : 'text-emerald-600' },
+                                    { label: 'Remitted ROI', value: remittedRoi,    color: remittedRoi >= 0 ? (isDark ? 'text-indigo-300' : 'text-indigo-600') : 'text-rose-500' },
+                                  ];
+                                })().map(col => (
+                                  <div key={col.label} className="flex flex-col items-center py-3 px-2 gap-0.5">
+                                    <span className={`text-[10px] font-semibold uppercase tracking-wide ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{col.label}</span>
                                     <span className={`font-black tabular-nums ${col.color}`}>{col.value < 0 ? '−' : ''}{fmt(Math.abs(col.value))}</span>
                                   </div>
                                 ))}
                               </div>
-                              {rankingTab === 'adjusted' && det.adjTotal !== 0 && (
-                                <div className="flex items-center justify-between px-4 py-1.5 border-b border-slate-200 bg-white">
-                                  <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide">Shared Cost Adj.</span>
-                                  <span className={`text-xs font-black tabular-nums ${det.adjTotal < 0 ? 'text-rose-500' : 'text-emerald-600'}`}>
-                                    {det.adjTotal >= 0 ? '+' : '−'}{fmt(Math.abs(det.adjTotal))}
-                                  </span>
-                                </div>
-                              )}
-                              {/* Per-period rows — adjusted tab only */}
                               {rankingTab === 'adjusted' && det.periods.length > 0 && (
-                                <div className="divide-y divide-slate-100">
+                                <div className={`divide-y ${isDark ? 'divide-slate-700/60' : 'divide-slate-100'}`}>
                                   {det.periods.map(p => (
                                     <div key={p.label} className="px-4 py-2 flex items-center justify-between gap-4">
-                                      <span className="font-semibold text-slate-500 shrink-0">{p.label}</span>
-                                      <div className="flex items-center gap-4 flex-wrap justify-end">
-                                        <span className="text-emerald-600 font-semibold tabular-nums">{fmt(p.gross)}</span>
+                                      <span className={`font-semibold shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{p.label}</span>
+                                      <div className="flex items-center gap-3 flex-wrap justify-end">
+                                        <span className={`font-semibold tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>{fmt(p.gross)}</span>
                                         {p.adj !== 0 && (
                                           <span className={`font-bold tabular-nums ${p.adj < 0 ? 'text-rose-400' : 'text-emerald-500'}`}>
                                             {p.adj >= 0 ? '+' : '−'}{fmt(Math.abs(p.adj))} adj
                                           </span>
                                         )}
-                                        <span className={`font-black tabular-nums ${(p.net + p.adj) >= 0 ? 'text-indigo-400' : 'text-rose-500'}`}>{fmt(p.net + p.adj)}</span>
+                                        <span className={`font-black tabular-nums ${(p.net + p.adj) >= 0 ? (isDark ? 'text-indigo-300' : 'text-indigo-500') : 'text-rose-500'}`}>{fmt(p.net + p.adj)}</span>
                                       </div>
                                     </div>
                                   ))}
@@ -1267,6 +1294,7 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
                             </div>
                           );
                         })()}
+                        </div>
                       </React.Fragment>
                     );
                   })}

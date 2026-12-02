@@ -562,7 +562,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
           if (agg) {
             const remainingAdjs = adjustments.filter(a =>
               a.id !== id && a.branchId === toDelete.branchId && a.periodLabel === toDelete.periodLabel &&
-              a.description !== 'VAULT DEPOSIT' && !/[→←]/.test(a.description)
+              a.description !== 'VAULT DEPOSIT' && !/[→←]/.test(a.description) && !a.targetOwner
             );
             const remainingAllAdjs = adjustments.filter(a => a.id !== id && a.branchId === toDelete.branchId && a.periodLabel === toDelete.periodLabel);
             const adjSnapshot = remainingAllAdjs.map(a => ({ description: a.description, amount: a.amount, target_owner: a.targetOwner ?? null }));
@@ -625,7 +625,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
         const periodLabel = report.branchLabel || group.label;
         const rowAdj = adjustments.filter(a => a.branchId === report.branchId && a.periodLabel === periodLabel);
         const snapshotAdj = rowAdj
-          .filter(a => a.description !== 'VAULT DEPOSIT' && !/[→←]/.test(a.description))
+          .filter(a => a.description !== 'VAULT DEPOSIT' && !/[→←]/.test(a.description) && !a.targetOwner)
           .reduce((s, a) => s + a.amount, 0);
         const adjSnapshot = rowAdj.map(a => ({ description: a.description, amount: a.amount, target_owner: a.targetOwner ?? null }));
         const noteKey = `${report.branchId}::${periodLabel}`;
@@ -695,7 +695,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
         if (!sub || sub.status !== 'approved') return;
         const rowAdj = adjustments.filter(a => a.branchId === report.branchId && a.periodLabel === effLabel);
         const snapshotAdj = rowAdj
-          .filter(a => a.description !== 'VAULT DEPOSIT' && !/[→←]/.test(a.description))
+          .filter(a => a.description !== 'VAULT DEPOSIT' && !/[→←]/.test(a.description) && !a.targetOwner)
           .reduce((s, a) => s + a.amount, 0);
         const adjSnapshot = rowAdj.map(a => ({ description: a.description, amount: a.amount, target_owner: a.targetOwner ?? null }));
         const noteKey = `${report.branchId}::${effLabel}`;
@@ -768,9 +768,9 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
         }
         if (agg) {
           const prevAdjTotal = adjustments
-            .filter(a => a.branchId === branchId && a.periodLabel === periodLabel && a.description !== 'VAULT DEPOSIT' && !/[→←]/.test(a.description))
+            .filter(a => a.branchId === branchId && a.periodLabel === periodLabel && a.description !== 'VAULT DEPOSIT' && !/[→←]/.test(a.description) && !a.targetOwner)
             .reduce((s, a) => s + a.amount, 0);
-          const newContrib = (data.description !== 'VAULT DEPOSIT' && !/[→←]/.test(data.description)) ? amt : 0;
+          const newContrib = (data.description !== 'VAULT DEPOSIT' && !/[→←]/.test(data.description) && !targetOwnerVal) ? amt : 0;
           // Build new adjustments snapshot — include the newly inserted entry
           const allPeriodAdjs = [
             ...adjustments.filter(a => a.branchId === branchId && a.periodLabel === periodLabel),
@@ -2341,7 +2341,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
               const qpLabel = report.branchLabel || group.label;
               const qpRowAdj = adjustments.filter(a => a.branchId === report.branchId && a.periodLabel === qpLabel);
               const qpSnapshotAdj = qpRowAdj
-                .filter(a => a.description !== 'VAULT DEPOSIT' && !/[→←]/.test(a.description))
+                .filter(a => a.description !== 'VAULT DEPOSIT' && !/[→←]/.test(a.description) && !a.targetOwner)
                 .reduce((s, a) => s + a.amount, 0);
               const qpSnapshotAdjustedRoi = report.netRoi + qpSnapshotAdj;
               return (
