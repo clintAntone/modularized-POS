@@ -34,12 +34,15 @@ export const ArchiveHub: React.FC<ArchiveHubProps> = ({ branches, salesReports, 
   const [olderReports, setOlderReports] = useState<SalesReport[]>([]);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [allLoaded, setAllLoaded] = useState(false);
+  // When the user sets a FROM date filter, auto-load until that date is covered
+  const [targetFromDate, setTargetFromDate] = useState('');
 
   // Reset older-fetch state whenever the branch filter changes so stale
   // "allLoaded" from a previous selection doesn't block fetching for a new one.
   useEffect(() => {
     setOlderReports([]);
     setAllLoaded(false);
+    setTargetFromDate('');
   }, [selectedBranchIds]);
 
   // Combined reports: global (recent) + older loaded on demand
@@ -115,6 +118,20 @@ export const ArchiveHub: React.FC<ArchiveHubProps> = ({ branches, salesReports, 
       setLoadingOlder(false);
     }
   }, [filteredReports, combinedReports, selectedBranchIds, branches, allowedBranchIdSet, loadingOlder, allLoaded, salesReportsLoading]);
+
+  // Auto-load older reports when the user sets a FROM date earlier than what's loaded.
+  // Re-runs after each load batch (combinedReports changes) until the date is covered or allLoaded.
+  useEffect(() => {
+    if (!targetFromDate || allLoaded || loadingOlder || salesReportsLoading) return;
+    if (combinedReports.length === 0) return;
+    const oldestLoaded = combinedReports.reduce(
+      (min, r) => r.reportDate < min ? r.reportDate : min,
+      combinedReports[0].reportDate
+    );
+    if (targetFromDate < oldestLoaded) {
+      handleLoadOlder();
+    }
+  }, [targetFromDate, combinedReports, allLoaded, loadingOlder, salesReportsLoading, handleLoadOlder]);
 
   // Trigger load when sentinel scrolls into view. Re-attaches after each load
   // so if the sentinel is still in the viewport it fires again immediately.
@@ -207,6 +224,7 @@ export const ArchiveHub: React.FC<ArchiveHubProps> = ({ branches, salesReports, 
             canValidate={!isReadOnly}
             canDelete={!isReadOnly}
             onDeleted={onRefresh}
+            onStartDateChange={setTargetFromDate}
         />
 
         {/* Infinite scroll sentinel — triggers older report fetch when scrolled into view */}

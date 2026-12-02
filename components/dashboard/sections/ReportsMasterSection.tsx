@@ -29,6 +29,7 @@ interface ReportsMasterProps {
   branchVault?: BranchVault | null;
   canDelete?: boolean;
   onDeleted?: () => void;
+  onStartDateChange?: (date: string) => void;
 }
 
 export type ReportViewType = 'daily' | 'weekly' | 'monthly';
@@ -38,7 +39,7 @@ type SortOrder = 'asc' | 'desc';
 // Helper to get ISO Week number
 // Removed local helpers as they are now in reportUtils
 
-export const ReportsMasterSection: React.FC<ReportsMasterProps> = ({ branch, salesReports, isLoading = false, branches = [], branchVaults = [], employees = [], canEdit = false, canValidate = false, branchVault = null, canDelete = false, onDeleted }) => {
+export const ReportsMasterSection: React.FC<ReportsMasterProps> = ({ branch, salesReports, isLoading = false, branches = [], branchVaults = [], employees = [], canEdit = false, canValidate = false, branchVault = null, canDelete = false, onDeleted, onStartDateChange }) => {
   // Merge single branchVault into the array so per-branch lookups work even in branch-manager view
   const effectiveBranchVaults = branchVaults.length > 0
     ? branchVaults
@@ -124,6 +125,11 @@ export const ReportsMasterSection: React.FC<ReportsMasterProps> = ({ branch, sal
     const t = setTimeout(() => setDebouncedSearchQuery(searchQuery), 300);
     return () => clearTimeout(t);
   }, [searchQuery]);
+
+  // Notify parent (ArchiveHub) when startDate changes so it can load older data if needed
+  useEffect(() => {
+    onStartDateChange?.(startDate);
+  }, [startDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE); // Reset on view/filter change
