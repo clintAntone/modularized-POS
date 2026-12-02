@@ -1475,7 +1475,16 @@ export const StaffDirectorySection: React.FC<StaffDirectorySectionProps> = ({ br
 {/* FACE TIME-IN MODAL */}
     {showFaceTimeIn && (
       <FaceTimeInModal
-        employees={employees.filter(e => e.isActive)}
+        employees={employees.filter(e => {
+          if (!e.isActive) return false;
+          const isHomeBranch = e.branchId === branch.id;
+          const isAuthorized = e.branchAllowances && typeof e.branchAllowances === 'object' && branch.id in (e.branchAllowances as any);
+          const isDesignatedManager = branch.manager?.toUpperCase() === e.name?.toUpperCase();
+          const isTempManager = branch.tempManager?.toUpperCase() === e.name?.toUpperCase();
+          const allowance = e.branchAllowances?.[branch.id];
+          const hasManagerRole = allowance && typeof allowance === 'object' && (allowance as any).role?.includes('MANAGER');
+          return isHomeBranch || isAuthorized || isDesignatedManager || isTempManager || hasManagerRole;
+        })}
         branchId={branch.id}
         targetEmployee={faceTimeInTarget ?? undefined}
         onMatch={(emp, photoUrl) => {

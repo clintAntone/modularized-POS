@@ -1,4 +1,4 @@
-const CACHE_NAME = '_hc-1796177578354';
+const CACHE_NAME = '_hc-1796185206999';
 const PRECACHE_URLS = [
   '/icon-192.png',
   '/icon-512.png',

@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Branch, SalesReport, BranchBill } from '../../types';
 import { DB_TABLES, DB_COLUMNS } from '../../constants/db_schema';
@@ -840,10 +841,88 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
         y += ROW_H;
       });
 
-      // ── Export as PDF ────────────────────────────────────────
+      // ── Page 1: ranking poster ───────────────────────────────
       const imgData = canvas.toDataURL('image/png');
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'px', format: [W, H] });
       pdf.addImage(imgData, 'PNG', 0, 0, W, H);
+
+      // ── Page 2: summary table (all branches) ─────────────────
+      // The PDF uses unit:'px', so all coordinates/widths must be in px.
+      // A4 in jsPDF px units ≈ 794px wide × 1123px tall.
+      {
+        const isAdj = rankingTab === 'adjusted';
+        pdf.addPage('a4');
+
+        const pageW  = pdf.internal.pageSize.getWidth();   // ~794px
+        const margin = 40;                                  // px
+        const tableW = pageW - margin * 2;                 // ~714px
+
+        // Header text (y is baseline in px)
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(18);
+        pdf.setTextColor(15, 23, 42);
+        pdf.text('Branch Summary', margin, 55);
+
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(10);
+        pdf.setTextColor(100, 116, 139);
+        pdf.text(
+          `${MONTHS[top10Month].toUpperCase()} ${top10Year}  •  ${isAdj ? 'Adjusted' : 'Standard'} Ranking`,
+          margin, 75,
+        );
+
+        const roiLabel = isAdj ? 'Remitted ROI' : 'Perf. ROI';
+        const head = [['Branch', 'Gross Sales', roiLabel, 'Score']];
+
+        const pStr = (n: number) => `P${Math.round(n).toLocaleString()}`;
+        const body = top10DisplayList.map((d) => {
+          const gross = d.gross ?? 0;
+          const roi   = isAdj ? ((d as any).adjustedRoi ?? 0) : ((d as any).roi ?? 0);
+          const score = Math.round((d as any).score ?? 0);
+          return [d.shortName, pStr(gross), pStr(roi), pStr(score)];
+        });
+
+        // Column widths in px: Branch 45% + three value cols ~18.3% each = 100%
+        const branchW = Math.round(tableW * 0.45); // ~321px
+        const valW    = Math.round(tableW * 0.183); // ~131px each — fits "P572,700" easily
+        const scoreW  = tableW - branchW - valW * 2;
+
+        autoTable(pdf, {
+          startY: 90,
+          margin: { left: margin, right: margin },
+          head,
+          body,
+          tableWidth: tableW,
+          styles: {
+            font: 'helvetica',
+            fontSize: 10,
+            cellPadding: 6,
+            textColor: [30, 41, 59],
+            lineColor: [226, 232, 240],
+            lineWidth: 0.5,
+            overflow: 'linebreak',
+          },
+          headStyles: {
+            fillColor: [15, 23, 42],
+            textColor: [255, 255, 255],
+            fontStyle: 'bold',
+            fontSize: 10,
+          },
+          columnStyles: {
+            0: { halign: 'left',  cellWidth: branchW },
+            1: { halign: 'right', cellWidth: valW,   textColor: [5, 150, 105] },
+            2: { halign: 'right', cellWidth: valW,   textColor: [79, 70, 229] },
+            3: { halign: 'right', cellWidth: scoreW, textColor: [100, 116, 139] },
+          },
+          alternateRowStyles: { fillColor: [248, 250, 252] },
+          didParseCell(data) {
+            if (data.section === 'body' && data.row.index < 3 && data.column.index === 0) {
+              data.cell.styles.fontStyle = 'bold';
+            }
+          },
+        });
+      }
+
       pdf.save(`top-branches-${MONTHS[top10Month]}-${top10Year}.pdf`);
     } catch (e) {
       console.error('[exportRankingPng]', e);
@@ -946,23 +1025,21 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
 
       {/* ── Mode Tabs ──────────────────────────────────────── */}
       <div>
-        <div className="flex items-end gap-1 bg-white pl-4 md:pl-6 pr-4 md:pr-6 pt-4 md:pt-6 pb-0 rounded-t-2xl border border-b-0 border-slate-100 shadow-sm">
+        <div className="flex items-center gap-1 p-1 bg-white rounded-2xl border border-slate-100 shadow-sm w-fit">
           {([['chart','Ranking'],['heatmap','Heatmap'],['vs','VS Mode']] as [HubMode, string][]).map(([m, lbl]) => (
             <button
               key={m}
               onClick={() => { setMode(m); playSound('click'); }}
-              className={`px-4 md:px-6 py-2.5 rounded-t-xl text-xs font-black uppercase tracking-wide transition-all border border-b-0 ${
+              className={`px-4 md:px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wide transition-all ${
                 mode === m
-                  ? 'bg-slate-50 border-slate-200 text-slate-900 shadow-sm relative z-10'
-                  : 'bg-transparent border-transparent text-slate-400 hover:text-slate-600 hover:bg-slate-50 hover:border-slate-200'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'
               }`}
             >
               {lbl}
             </button>
           ))}
         </div>
-        {/* Divider connecting tabs to content area */}
-        <div className="h-px bg-slate-100" />
       </div>
 
       {/* ══════════════════════════════════════════════════════
@@ -971,44 +1048,16 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
       {mode === 'chart' && (
         <div className="space-y-4 animate-in slide-in-from-bottom-4 duration-300">
 
-          {/* ── Title ──────────────────────────────────────── */}
-          <div className="px-1 pt-1">
-            <h2 className="text-xl md:text-2xl font-black text-slate-900 uppercase tracking-tighter">Top 50 Performers</h2>
-            <p className="text-xs font-medium text-slate-400 uppercase tracking-wide mt-0.5">Network Analytical Ledger</p>
-          </div>
-
           {/* ── Monthly Top 20 ─────────────────────────────── */}
           <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 md:p-6">
             {/* Header */}
             <div className="mb-4">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="text-lg">🏆</span>
                   <h3 className="text-sm font-black text-slate-900 uppercase tracking-tighter">Monthly Top 20</h3>
                 </div>
-              {/* Refresh + month/year picker */}
-              <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={async () => {
-                  if (isRefreshing) return;
-                  setIsRefreshing(true);
-                  playSound('click');
-                  await queryClient.invalidateQueries({ queryKey: ['analytics_top10_reports', top10MonthStr] });
-                  await queryClient.invalidateQueries({ queryKey: ['analytics_remittances_v2', top10Year] });
-                  await queryClient.invalidateQueries({ queryKey: ['analytics_remit_adjustments_v2', top10Year] });
-                  await queryClient.invalidateQueries({ queryKey: ['analytics_week_reports', week.start, week.end] });
-                  setIsRefreshing(false);
-                  playSound('success');
-                }}
-                disabled={isRefreshing}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-2xl border border-slate-200 bg-white hover:border-slate-300 shadow-sm transition-all disabled:opacity-50"
-                title="Refresh analytics data"
-              >
-                <svg className={`w-3.5 h-3.5 text-slate-500 ${isRefreshing ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                </svg>
-                <span className="text-xs font-black uppercase tracking-wide text-slate-500">{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
-              </button>
+              {/* Month/year picker */}
               <div className="relative shrink-0" ref={top10PickerRef}>
                 <button
                   onClick={() => setTop10PickerOpen(v => !v)}
@@ -1063,31 +1112,30 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
                   </div>
                 )}
               </div>
-              </div>{/* end refresh + picker wrapper */}
               </div>{/* end flex justify-between row */}
             </div>
             {/* Formula */}
-            <p className="ml-7 mt-1 mb-4 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+            <p className="hidden sm:block ml-7 mt-1 mb-4 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
               {rankingTab === 'standard'
                 ? <>(Gross + Perf. ROI) ÷ 2 · <span className="text-amber-500">excl. vault &amp; bills</span></>
-                : <span className="text-emerald-600">(Gross + Adjusted ROI) ÷ 2 · remittance periods only</span>
+                : <span className="text-emerald-600">(Gross + Remitted ROI) ÷ 2</span>
               }
             </p>
 
             {/* Ranking tabs + export */}
-            <div className="flex items-center gap-3 mb-4">
+            <div className="flex items-center justify-between gap-2 mb-4">
             <div className="flex gap-1 p-1 bg-slate-100 rounded-xl w-fit">
-              <button
-                onClick={() => { setRankingTab('standard'); playSound('click'); }}
-                className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wide transition-all ${rankingTab === 'standard' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
-              >
-                Standard
-              </button>
               <button
                 onClick={() => { setRankingTab('adjusted'); playSound('click'); }}
                 className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wide transition-all ${rankingTab === 'adjusted' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
               >
                 Adjusted
+              </button>
+              <button
+                onClick={() => { setRankingTab('standard'); playSound('click'); }}
+                className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wide transition-all ${rankingTab === 'standard' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+              >
+                Standard
               </button>
             </div>
             {/* Export PNG button */}
@@ -1101,7 +1149,7 @@ export const AnalyticsHub: React.FC<AnalyticsHubProps> = ({ branches, salesRepor
               ) : (
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
               )}
-              Export PDF
+              <span className="hidden sm:inline">Export PDF</span>
             </button>
             </div>{/* end tabs + export row */}
 
