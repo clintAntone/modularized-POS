@@ -60,6 +60,7 @@ interface BranchManagerDashboardProps {
   isPaymongoEnabled?: boolean;
   branchVault?: BranchVault | null;
   loading?: boolean;
+  dataLoading?: boolean;
   connStatus?: 'connecting' | 'connected' | 'error' | 'offline';
   pendingSyncCount?: number;
   requests?: Request[];
@@ -252,7 +253,7 @@ const BranchManagerDashboard: React.FC<BranchManagerDashboardProps> = (props) =>
     employees: props.employees,
     hiddenStaffNames,
     todayReportExists,
-    loading: props.loading,
+    loading: props.loading || props.dataLoading,
     isPreview: props.isPreview,
   });
 

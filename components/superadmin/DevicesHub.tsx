@@ -74,7 +74,7 @@ const BrowserIcon = ({ browser }: { browser: string }) => {
     Edge: 'text-blue-600', Opera: 'text-red-500',
   };
   return (
-    <span className={`text-xs font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-slate-100 ${colors[browser] || 'text-slate-500'}`}>
+    <span className={`text-xs font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 ${colors[browser] || 'text-slate-500'}`}>
       {browser}
     </span>
   );
@@ -202,7 +202,7 @@ export const DevicesHub: React.FC<DevicesHubProps> = ({ branches }) => {
     <div className="pb-20 space-y-5">
 
       {/* Filter bar */}
-      <div className="bg-white rounded-2xl border border-slate-100 p-3 flex flex-wrap gap-2 items-center">
+      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-3 flex flex-wrap gap-2 items-center">
         {/* Search */}
         <div className="relative flex-1 min-w-[180px]">
           <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -213,7 +213,7 @@ export const DevicesHub: React.FC<DevicesHubProps> = ({ branches }) => {
             placeholder="Search branch..."
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value.toUpperCase())}
-            className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border-2 border-transparent rounded-xl font-black text-xs uppercase tracking-widest outline-none focus:border-slate-300 focus:bg-white transition-all"
+            className="w-full pl-9 pr-4 py-2.5 bg-slate-50 dark:bg-slate-700 border-2 border-transparent rounded-xl font-black text-xs uppercase tracking-widest text-slate-900 dark:text-slate-100 outline-none focus:border-slate-300 dark:focus:border-slate-500 focus:bg-white dark:focus:bg-slate-700 transition-all placeholder:text-slate-400"
           />
         </div>
 
@@ -224,7 +224,7 @@ export const DevicesHub: React.FC<DevicesHubProps> = ({ branches }) => {
             setDatePreset(e.target.value as DatePreset);
             setSelectedBranchId(null);
           }}
-          className="px-3 py-2.5 bg-slate-50 border-2 border-transparent rounded-xl font-black text-xs uppercase tracking-widest outline-none focus:border-slate-300 focus:bg-white transition-all"
+          className="px-3 py-2.5 bg-slate-50 dark:bg-slate-700 border-2 border-transparent rounded-xl font-black text-xs uppercase tracking-widest text-slate-900 dark:text-slate-100 outline-none focus:border-slate-300 dark:focus:border-slate-500 focus:bg-white dark:focus:bg-slate-700 transition-all"
         >
           <option value="today">Today</option>
           <option value="yesterday">Yesterday</option>
@@ -240,15 +240,15 @@ export const DevicesHub: React.FC<DevicesHubProps> = ({ branches }) => {
 
       {/* Branch list */}
       {visibleBranches.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-100 p-16 text-center">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-16 text-center">
           <div className="text-5xl opacity-20 mb-4">📱</div>
           <p className="text-xs font-black text-slate-300 uppercase tracking-wider">No branches found</p>
           <p className="text-xs text-slate-300 mt-1">No devices seen for the selected period</p>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
           {/* Desktop-only column header */}
-          <div className="hidden md:flex items-center gap-4 px-5 py-3 bg-slate-50 border-b border-slate-100">
+          <div className="hidden md:flex items-center gap-4 px-5 py-3 bg-slate-50 dark:bg-slate-700/50 border-b border-slate-100 dark:border-slate-700">
             <p className="flex-1 text-xs font-medium text-slate-400 uppercase tracking-wide">Branch</p>
             {datePreset !== 'today' && (
               <p className="w-24 text-right text-xs font-medium text-slate-400 uppercase tracking-wide">Period</p>
@@ -258,7 +258,7 @@ export const DevicesHub: React.FC<DevicesHubProps> = ({ branches }) => {
             <div className="w-4" />
           </div>
 
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-100 dark:divide-slate-700">
             {visibleBranches.map(({ branchId, branch, todayCount, periodCount, isMultiDevice, todayDevices }) => {
               const isOpen = selectedBranchId === branchId;
               const branchName = (branch?.name || branchId).replace('BRANCH - ', '');
@@ -268,10 +268,10 @@ export const DevicesHub: React.FC<DevicesHubProps> = ({ branches }) => {
                   {/* Branch row */}
                   <button
                     onClick={() => { setSelectedBranchId(isOpen ? null : branchId); setExpandedDeviceId(null); }}
-                    className={`w-full flex items-center gap-4 px-4 py-3.5 text-left transition-colors ${isOpen ? 'bg-slate-50' : 'hover:bg-slate-50/80'}`}
+                    className={`w-full flex items-center gap-4 px-4 py-3.5 text-left transition-colors ${isOpen ? 'bg-slate-50 dark:bg-slate-700/40' : 'hover:bg-slate-50/80 dark:hover:bg-slate-700/30'}`}
                   >
                     {/* Branch name */}
-                    <p className="flex-1 text-xs font-black text-slate-900 uppercase tracking-tight leading-tight truncate min-w-0">
+                    <p className="flex-1 text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-tight leading-tight truncate min-w-0">
                       {branchName}
                     </p>
 
@@ -288,7 +288,7 @@ export const DevicesHub: React.FC<DevicesHubProps> = ({ branches }) => {
                     </span>
 
                     {/* Today count badge — mobile */}
-                    <span className={`md:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black shrink-0 ${isMultiDevice ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600'}`}>
+                    <span className={`md:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black shrink-0 ${isMultiDevice ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}>
                       {isMultiDevice && <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />}
                       {todayCount}
                     </span>
@@ -313,13 +313,13 @@ export const DevicesHub: React.FC<DevicesHubProps> = ({ branches }) => {
 
                   {/* Expanded device list */}
                   {isOpen && (
-                    <div className="border-t border-slate-100 bg-slate-50/50">
+                    <div className="border-t border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-700/20">
                       {todayDevices.length === 0 ? (
                         <div className="px-5 py-6 text-center">
                           <p className="text-xs font-black text-slate-300 uppercase tracking-widest">No devices seen today</p>
                         </div>
                       ) : (
-                        <div className="divide-y divide-slate-100">
+                        <div className="divide-y divide-slate-100 dark:divide-slate-700">
                           {todayDevices.map(device => {
                             const isDeviceOpen = expandedDeviceId === device.device_id;
                             return (
@@ -327,7 +327,7 @@ export const DevicesHub: React.FC<DevicesHubProps> = ({ branches }) => {
                                 {/* Device row — clickable */}
                                 <button
                                   onClick={() => setExpandedDeviceId(isDeviceOpen ? null : device.device_id)}
-                                  className="w-full flex items-center gap-3 px-5 py-3 text-left hover:bg-white/70 transition-colors"
+                                  className="w-full flex items-center gap-3 px-5 py-3 text-left hover:bg-white/70 dark:hover:bg-slate-700/40 transition-colors"
                                 >
                                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center border shrink-0 ${deviceTypeColor[device.device_type] || deviceTypeColor.Desktop}`}>
                                     <DeviceTypeIcon type={device.device_type} />
@@ -335,7 +335,7 @@ export const DevicesHub: React.FC<DevicesHubProps> = ({ branches }) => {
                                   <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2 flex-wrap">
                                       <BrowserIcon browser={device.browser} />
-                                      <span className="text-xs font-bold text-slate-600 uppercase tracking-wide">{device.os}</span>
+                                      <span className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">{device.os}</span>
                                       {device.device_model && device.device_model !== 'Unknown' && (
                                         <span className="text-xs font-bold text-slate-400">{device.device_model}</span>
                                       )}
@@ -344,7 +344,7 @@ export const DevicesHub: React.FC<DevicesHubProps> = ({ branches }) => {
                                       Last seen {formatRelativeTime(device.last_seen)}
                                     </p>
                                   </div>
-                                  <span className="shrink-0 px-2 py-1 bg-white border border-slate-100 text-slate-500 rounded-lg text-xs font-black tabular-nums">
+                                  <span className="shrink-0 px-2 py-1 bg-white dark:bg-slate-700 border border-slate-100 dark:border-slate-600 text-slate-500 dark:text-slate-300 rounded-lg text-xs font-black tabular-nums">
                                     {device.session_count} session{device.session_count !== 1 ? 's' : ''}
                                   </span>
                                   <svg className={`w-3.5 h-3.5 shrink-0 text-slate-300 transition-transform duration-150 ${isDeviceOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
@@ -354,7 +354,7 @@ export const DevicesHub: React.FC<DevicesHubProps> = ({ branches }) => {
 
                                 {/* Device detail panel */}
                                 {isDeviceOpen && (
-                                  <div className="px-5 pb-4 pt-1 bg-white border-t border-slate-100">
+                                  <div className="px-5 pb-4 pt-1 bg-white dark:bg-slate-800 border-t border-slate-100 dark:border-slate-700">
                                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                       {[
                                         { label: 'Device Type', value: device.device_type },
@@ -365,16 +365,16 @@ export const DevicesHub: React.FC<DevicesHubProps> = ({ branches }) => {
                                         { label: 'Last Seen', value: formatDateTime(device.last_seen) },
                                         ...(device.location ? [{ label: 'Location', value: device.location }] : []),
                                       ].map(f => (
-                                        <div key={f.label} className="bg-slate-50 rounded-xl p-3">
-                                          <p className="text-xs font-medium text-slate-400 uppercase tracking-wide mb-0.5">{f.label}</p>
-                                          <p className="text-xs font-black text-slate-800 leading-snug">{f.value}</p>
+                                        <div key={f.label} className="bg-slate-50 dark:bg-slate-700/50 rounded-xl p-3">
+                                          <p className="text-xs font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-0.5">{f.label}</p>
+                                          <p className="text-xs font-black text-slate-800 dark:text-slate-100 leading-snug">{f.value}</p>
                                         </div>
                                       ))}
                                     </div>
                                     {device.user_agent && (
-                                      <div className="mt-2 bg-slate-50 rounded-xl p-3">
-                                        <p className="text-xs font-medium text-slate-400 uppercase tracking-wide mb-1">User Agent</p>
-                                        <p className="text-xs font-mono text-slate-500 break-all leading-relaxed">{device.user_agent}</p>
+                                      <div className="mt-2 bg-slate-50 dark:bg-slate-700/50 rounded-xl p-3">
+                                        <p className="text-xs font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-1">User Agent</p>
+                                        <p className="text-xs font-mono text-slate-500 dark:text-slate-400 break-all leading-relaxed">{device.user_agent}</p>
                                       </div>
                                     )}
                                   </div>

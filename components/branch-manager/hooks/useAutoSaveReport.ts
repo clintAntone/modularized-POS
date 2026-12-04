@@ -110,6 +110,26 @@ export function useAutoSaveReport({
 
         const reportId = `${branch.id}_${todayStr.replace(/-/g, '')}`;
 
+        // ── Layer 3: locked report guard ──────────────────────────────────────
+        // Only check when it looks like there's nothing to save — avoids an
+        // extra round-trip on every normal save with real transactions.
+        if (todayTxs.length === 0 && totals.gross === 0) {
+          const { data: existing } = await supabase
+            .from(DB_TABLES.SALES_REPORTS)
+            .select('backfilled')
+            .eq(DB_COLUMNS.ID, reportId)
+            .maybeSingle();
+
+          if (existing?.backfilled === true) {
+            // Report is locked — stop retrying silently.
+            prevTotalsRef.current = currentTotalsStr;
+            setAutoSyncStatus('synced');
+            return;
+          }
+          // If gross = 0 and no lock — legitimate (day just started, or all sessions
+          // were cancelled). Fall through and save the zero-value state.
+        }
+
         // Use branch.vaultEnabled + branchVault presence — NOT totals.isVaultActive — so that
         // vault provision is tracked even for branches with vault enabled but no target set.
         // (isVaultActive requires vault.target > 0, which caused provision to be saved as 0
@@ -205,7 +225,10 @@ export function useAutoSaveReport({
           .single();
         if (error) throw error;
 
-        // Read-back verification — if stored values differ from what we sent, local wins
+        // ── Layer 4: read-back verification ──────────────────────────────────
+        // Only re-upsert if the server has LESS than what we just sent — which
+        // indicates a partial write failure. Never re-upsert if the server has
+        // MORE (a correction was applied by another user/superadmin).
         if (saved) {
           const verifyFields = [
             DB_COLUMNS.GROSS_SALES,
@@ -217,11 +240,14 @@ export function useAutoSaveReport({
           const hasConflict = verifyFields.some(
             f => Math.round(Number(saved[f]) * 100) !== Math.round(Number(payload[f]) * 100)
           );
-          if (hasConflict) {
-            // Silently re-upsert with local payload — local is always authoritative
+          const serverGross = Number(saved[DB_COLUMNS.GROSS_SALES]);
+          const localGross  = Number(payload[DB_COLUMNS.GROSS_SALES]);
+          if (hasConflict && serverGross <= localGross) {
+            // Server has less than local — likely a partial write. Safe to retry.
             const { error: retryErr } = await supabase.from(DB_TABLES.SALES_REPORTS).upsert(payload);
             if (retryErr) throw retryErr;
           }
+          // If serverGross > localGross: a correction was applied externally. Leave it alone.
         }
 
         prevTotalsRef.current = currentTotalsStr;

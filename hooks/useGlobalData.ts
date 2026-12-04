@@ -1028,6 +1028,10 @@ export const useGlobalData = (auth: AuthState) => {
     // Only block the splash on branches — Login only needs branches to render.
     // Employees load in the background; the dashboard handles its own loading state.
     const loading = branchesLoading;
+    // dataLoading: true while POS-critical data is still fetching.
+    // Used by useAutoSaveReport to prevent saving a zero-value report when
+    // transactions/expenses/attendance haven't loaded yet (slow network).
+    const dataLoading = transactionsLoading || expensesLoading || attendanceLoading;
     const error = branchesError || employeesError || transactionsError || expensesError || salesReportsError || auditLogsError || attendanceError || requestsError;
 
     // Sentinel removed — employee time-out is manual only via STAFF tab
@@ -1046,7 +1050,7 @@ export const useGlobalData = (auth: AuthState) => {
         branches: branchesWithFaceId, fetchSystemConfig, transactions, expenses, attendance, employees,
         salesReports, salesReportsLoading, auditLogs, requests, branchVault, vaultTransactions, employeeComplaints,
         systemLogo, systemVersion, systemLatest, apkUrl,
-        dynamicAppName, autoRefreshTime, fontFamily, isPaymongoEnabled, loading, error, globalSync, setGlobalSync, connStatus,
+        dynamicAppName, autoRefreshTime, fontFamily, isPaymongoEnabled, loading, dataLoading, error, globalSync, setGlobalSync, connStatus,
         pendingSyncCount, forceLogoutRegistry, refreshDatabase, excludedBranches
     };
 };
