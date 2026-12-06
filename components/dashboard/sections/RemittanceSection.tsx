@@ -662,10 +662,15 @@ export const RemittanceSection: React.FC<RemittanceSectionProps> = ({ branch, sa
   const remittanceVaultDepositTotal = rowAdj
     .filter(a => a.description === 'VAULT DEPOSIT')
     .reduce((s, a) => s + Math.abs(a.amount), 0);
-  // Vault/Bills = daily provision only (BranchVaultSection deposits that updated report.net_roi)
-  const displayedVaultBills = agg.totalVaultProvision;
-  // Net ROI = reports-based value, unmodified by remittance-level vault deposits
-  const displayedNetRoi = agg.netRoi;
+  // Vault/Bills = residual that makes the receipt arithmetic balance:
+  //   Gross − Payroll − Expenses − Vault/Bills = NET ROI (always consistent)
+  // This captures provision, remittance vault deposits, AND any hidden deductions
+  // baked into daily net_roi (e.g. from admin deposits whose deletion didn't restore net_roi).
+  const displayedVaultBills = Math.max(0,
+    agg.grossSales - agg.totalStaffPay - agg.totalExpenses - agg.netRoi + remittanceVaultDepositTotal
+  );
+  // NET ROI = agg.netRoi minus remittance vault deposit (which moved up into Vault/Bills)
+  const displayedNetRoi = agg.netRoi - remittanceVaultDepositTotal;
   const levyCut = levy ? Math.max(0, adjustedRoi) * (levy.percentage / 100) : 0;
   const distributableRoi = adjustedRoi - levyCut;
   const hasAdj = rowAdj.length > 0;
@@ -982,7 +987,7 @@ export const RemittanceSection: React.FC<RemittanceSectionProps> = ({ branch, sa
 
             {/* Global adjustments (including vault deposits) shown explicitly below NET ROI */}
             {!loadingAdj && (() => {
-              const nonVaultGlobalAdj = globalAdj.reduce((s, a) => s + a.amount, 0);
+              const nonVaultGlobalAdj = globalAdj.filter(a => a.description !== 'VAULT DEPOSIT').reduce((s, a) => s + a.amount, 0);
               if (nonVaultGlobalAdj === 0) return null;
               return (
                 <div className="flex justify-between py-1.5">

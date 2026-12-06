@@ -2406,7 +2406,9 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
                   const remittanceVaultDepositTotal = rowAdj
                     .filter(a => a.description === 'VAULT DEPOSIT')
                     .reduce((s, a) => s + Math.abs(a.amount), 0);
-                  const displayedVaultBills = report.totalVaultProvision + remittanceVaultDepositTotal;
+                  const displayedVaultBills = Math.max(0,
+                    report.grossSales - report.totalStaffPay - report.totalExpenses - pureNetRoi + remittanceVaultDepositTotal
+                  );
                   const displayedNetRoi = pureNetRoi - remittanceVaultDepositTotal;
                   const nonVaultGlobalAdj = globalAdj.filter(a => a.description !== 'VAULT DEPOSIT').reduce((s, a) => s + a.amount, 0);
                   const levy = report.groupLevy as { name: string; percentage: number } | null;
