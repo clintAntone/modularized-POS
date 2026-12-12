@@ -535,6 +535,7 @@ export const StaffModals: React.FC<StaffModalsProps> = (props) => {
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" strokeWidth={2.5} />
                         <input
                           type="text"
+                          autoFocus
                           placeholder="Name or employee ID..."
                           className="w-full h-11 pl-11 pr-24 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 rounded-2xl font-semibold text-xs text-slate-700 placeholder:text-slate-300 outline-none transition-all"
                           value={searchQuery}
@@ -542,6 +543,7 @@ export const StaffModals: React.FC<StaffModalsProps> = (props) => {
                           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleSearch(); } }}
                         />
                         <button
+                          type="button"
                           onClick={handleSearch}
                           disabled={isSearching}
                           className="absolute right-2 top-1/2 -translate-y-1/2 h-7 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition-all active:scale-95 font-black text-xs uppercase tracking-widest disabled:opacity-60"

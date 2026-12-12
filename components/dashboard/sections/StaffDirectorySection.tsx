@@ -1992,9 +1992,12 @@ export const StaffDirectorySection: React.FC<StaffDirectorySectionProps> = ({ br
               <input
                 type="text"
                 value={promoteConfirmInput}
-                onChange={e => setPromoteConfirmInput(e.target.value.toUpperCase())}
+                onChange={e => setPromoteConfirmInput(e.target.value)}
                 placeholder={confirmPromoteEmployee.name}
                 disabled={isPromoting}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="characters"
                 className={`w-full h-11 px-4 rounded-xl border-2 text-xs font-black uppercase outline-none transition-all ${
                   inputMatch
                     ? 'border-emerald-500 bg-emerald-50 text-emerald-700'

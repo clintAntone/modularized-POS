@@ -331,6 +331,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
   });
   const [tableSortKey, setTableSortKey] = useState<'branch' | 'gross' | 'salary' | 'expenses' | 'roi' | 'pending'>('branch');
   const [tableSortDir, setTableSortDir] = useState<'asc' | 'desc'>('asc');
+  const [showExportPreview, setShowExportPreview] = useState(false);
 
   // Stable callbacks so BranchListTable (React.memo) skips re-render when dropdowns open/close
   const handleBranchListSort = useCallback((key: 'branch' | 'gross' | 'salary' | 'expenses' | 'roi' | 'pending') => {
@@ -1304,9 +1305,20 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
       let totalGross = 0, totalSalary = 0, totalExpenses = 0, totalVault = 0, totalNet = 0, totalAdjRoi = 0;
 
       let currentY = 35;
+      let tableRendered = false;
 
-      displayGroups.forEach((group, gIdx) => {
-        if (gIdx > 0) currentY = (doc as any).lastAutoTable.finalY + 12;
+      displayGroups.forEach((group) => {
+        // Only export pending and remitted branches (exclude "nothing to remit")
+        const exportReports = group.reports.filter((report: any) => {
+          const sub = subLookup[`${report.branchId}::${group.label}`];
+          const rowAdj = adjustments.filter(a => a.branchId === report.branchId && a.periodLabel === group.label);
+          const totalAdj = rowAdj.filter(a => !a.targetOwner || a.description === 'VAULT DEPOSIT').reduce((s, a) => s + a.amount, 0);
+          if (!sub && report.netRoi + totalAdj <= 0) return false;
+          return true;
+        });
+        if (exportReports.length === 0) return;
+
+        if (tableRendered) currentY = (doc as any).lastAutoTable.finalY + 12;
 
         // Period section label
         doc.setFontSize(10);
@@ -1316,17 +1328,17 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8);
         doc.setTextColor(100, 116, 139);
-        doc.text(`${group.reports.length} branch${group.reports.length !== 1 ? 'es' : ''}`, 14 + doc.getTextWidth(group.label.toUpperCase()) + 4, currentY);
+        doc.text(`${exportReports.length} branch${exportReports.length !== 1 ? 'es' : ''}`, 14 + doc.getTextWidth(group.label.toUpperCase()) + 4, currentY);
 
         // Collect unique owner names for this period
         const ownerNames: string[] = [];
-        group.reports.forEach((report: any) => {
+        exportReports.forEach((report: any) => {
           report.owners?.forEach((o: any) => {
             if (!ownerNames.includes(o.name)) ownerNames.push(o.name);
           });
         });
 
-        const hasLevy = group.reports.some((r: any) => r.groupLevy);
+        const hasLevy = exportReports.some((r: any) => r.groupLevy);
         const head = [
           'Branch', 'Gross', 'Salary', 'Expenses', 'Vault', 'Net ROI', 'Adj.', 'Adj. ROI',
           ...(hasLevy ? ['Levy'] : []),
@@ -1335,7 +1347,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
         ];
         const statusColIdx = head.length - 1;
 
-        const body = group.reports.map((report: any) => {
+        const body = exportReports.map((report: any) => {
           const rowAdj = adjustments.filter(a => a.branchId === report.branchId && a.periodLabel === group.label);
           const globalAdj = rowAdj.filter(a => !a.targetOwner).reduce((s, a) => s + a.amount, 0);
           const ownerAdj = rowAdj.filter(a => !!a.targetOwner && a.description !== 'VAULT DEPOSIT');
@@ -1400,6 +1412,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
             }
           }
         });
+        tableRendered = true;
       });
 
       // Consolidated totals summary
@@ -1735,6 +1748,85 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
         document.body
       )}
 
+      {/* ── Export Preview Modal ── */}
+      {showExportPreview && createPortal(
+        (() => {
+          type PreviewEntry = { branchName: string; status: 'pending' | 'remitted'; periodLabel: string };
+          const previewEntries: PreviewEntry[] = [];
+          displayGroups.forEach((group: any) => {
+            group.reports.forEach((report: any) => {
+              const effLabel = report.branchLabel || group.label;
+              const sub = subLookup[`${report.branchId}::${effLabel}`];
+              const rowAdj = adjustments.filter((a: any) => a.branchId === report.branchId && a.periodLabel === effLabel);
+              const totalAdj = rowAdj.filter((a: any) => !a.targetOwner || a.description === 'VAULT DEPOSIT').reduce((s: number, a: any) => s + a.amount, 0);
+              if (!sub && report.netRoi + totalAdj <= 0) return;
+              const status: 'pending' | 'remitted' = sub?.status === 'approved' ? 'remitted' : 'pending';
+              previewEntries.push({ branchName: report.branchName || report.branchId, status, periodLabel: effLabel });
+            });
+          });
+          const pending = previewEntries.filter(e => e.status === 'pending');
+          const remitted = previewEntries.filter(e => e.status === 'remitted');
+          return (
+            <div className="fixed inset-0 z-[9999] bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4" onClick={() => setShowExportPreview(false)}>
+              <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md shadow-xl animate-in zoom-in-95 duration-200 overflow-hidden" onClick={e => e.stopPropagation()}>
+                <div className="bg-slate-900 px-6 py-4 flex items-center justify-between">
+                  <div>
+                    <h3 className="text-white font-black text-sm uppercase tracking-widest">Export Preview</h3>
+                    <p className="text-slate-400 text-xs mt-0.5">{previewEntries.length} branch{previewEntries.length !== 1 ? 'es' : ''} will be exported</p>
+                  </div>
+                  <button onClick={() => setShowExportPreview(false)} className="text-slate-400 hover:text-white transition-colors">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                  </button>
+                </div>
+                <div className="px-6 py-4 max-h-80 overflow-y-auto space-y-4">
+                  {pending.length > 0 && (
+                    <div>
+                      <p className="text-xs font-black text-amber-600 uppercase tracking-widest mb-2">Pending ({pending.length})</p>
+                      <div className="space-y-1">
+                        {pending.map((e, i) => (
+                          <div key={i} className="flex items-center justify-between py-1.5 px-3 bg-amber-50 rounded-xl">
+                            <span className="text-sm font-semibold text-slate-800">{e.branchName}</span>
+                            <span className="text-xs text-amber-600 font-bold">{e.periodLabel}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {remitted.length > 0 && (
+                    <div>
+                      <p className="text-xs font-black text-emerald-600 uppercase tracking-widest mb-2">Remitted ({remitted.length})</p>
+                      <div className="space-y-1">
+                        {remitted.map((e, i) => (
+                          <div key={i} className="flex items-center justify-between py-1.5 px-3 bg-emerald-50 rounded-xl">
+                            <span className="text-sm font-semibold text-slate-800">{e.branchName}</span>
+                            <span className="text-xs text-emerald-600 font-bold">{e.periodLabel}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {previewEntries.length === 0 && (
+                    <p className="text-sm text-slate-400 text-center py-4">No pending or remitted branches to export.</p>
+                  )}
+                </div>
+                <div className="px-6 py-4 border-t border-slate-100 dark:border-white/10 flex gap-3 justify-end">
+                  <button onClick={() => setShowExportPreview(false)} className="px-4 h-9 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-all">Cancel</button>
+                  <button
+                    onClick={() => { setShowExportPreview(false); handleExportPDF(); }}
+                    disabled={previewEntries.length === 0}
+                    className="flex items-center gap-2 px-4 h-9 bg-slate-900 text-white rounded-xl font-black text-xs uppercase tracking-widest hover:bg-slate-700 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <FileDown className="w-3.5 h-3.5" />
+                    Confirm Export
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })(),
+        document.body
+      )}
+
       {/* ── Unmark Remitted Confirmation Modal ── */}
       {unmarkConfirm && createPortal(
         <div className="fixed inset-0 z-[9999] bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4" onClick={() => setUnmarkConfirm(null)}>
@@ -1831,7 +1923,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
                 Email Report
               </button>
               <button
-                onClick={handleExportPDF}
+                onClick={() => { setShowExportPreview(true); playSound('click'); }}
                 className="flex items-center gap-2 px-4 h-8 bg-slate-900 text-white rounded-xl font-black text-xs uppercase tracking-widest hover:bg-slate-700 transition-all active:scale-95"
               >
                 <FileDown className="w-3.5 h-3.5" />
@@ -2305,7 +2397,7 @@ export const WeeklyRemittancesHub: React.FC<WeeklyRemittancesHubProps> = ({ bran
                 </span>
               </button>
               <button
-                onClick={handleExportPDF}
+                onClick={() => { setShowExportPreview(true); playSound('click'); }}
                 className="flex items-center justify-center gap-2 h-9 px-3 sm:px-4 bg-emerald-600 text-white rounded-xl font-black text-xs uppercase tracking-widest hover:bg-emerald-700 transition-all active:scale-95 shrink-0"
                 title="Export PDF"
               >

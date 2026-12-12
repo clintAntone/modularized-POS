@@ -898,4 +898,228 @@ body {
   .svc-card:hover .svc-card-arrow { color: var(--green); transform: translateX(2px); }
 
   .contact-list { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+
+  #section-services .svc-card:hover {
+    background: rgba(255,255,255,0.07);
+    border-color: rgba(255,255,255,0.18);
+    box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+    transform: translateY(-2px);
+  }
+  #section-services .svc-card:hover .svc-card-arrow {
+    color: rgba(255,255,255,0.7);
+    transform: translateX(3px);
+  }
+
+  #section-nearby .card:hover {
+    background: rgba(255,255,255,0.07);
+    border-color: rgba(255,255,255,0.18);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    transform: translateY(-2px);
+  }
+  #section-nearby .card:active { transform: none; }
+
+  #section-contact .contact-row:hover {
+    border-color: rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.06);
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   SERVICES / BRANCHES / CONTACT — PREMIUM DARK
+   Pure monochrome. No color accents.
+───────────────────────────────────────────────────────────── */
+
+#section-services,
+#section-nearby,
+#section-contact {
+  background: #0a0a0a;
+  min-height: calc(100vh - var(--nav-h));
+}
+
+/* ── Shared header ── */
+#section-services .section-header,
+#section-contact .section-header  { padding: 72px 0 52px; }
+
+#section-services .section-header-accent,
+#section-contact  .section-header-accent {
+  width: 24px; height: 1px;
+  background: rgba(255,255,255,0.25);
+  margin-bottom: 28px;
+}
+#section-services .section-title,
+#section-contact  .section-title {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 3rem; font-weight: 400;
+  color: rgba(255,255,255,0.92);
+  letter-spacing: 0.03em;
+}
+#section-services .section-sub,
+#section-contact  .section-sub {
+  color: rgba(255,255,255,0.35);
+  font-size: 0.875rem; letter-spacing: 0.03em; margin-top: 12px;
+}
+
+/* ── Services ── */
+#section-services .svc-price-note { color: rgba(255,255,255,0.18); margin-top: 32px; }
+
+#section-services .svc-group { margin-bottom: 52px; }
+#section-services .svc-group-header { gap: 16px; margin-bottom: 20px; }
+#section-services .svc-group-name {
+  font-size: 0.6rem; font-weight: 600;
+  letter-spacing: 0.22em;
+  color: rgba(255,255,255,0.35);
+}
+#section-services .svc-divider { background: rgba(255,255,255,0.08); }
+
+#section-services .svc-card {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 14px;
+  padding: 18px 20px; gap: 16px;
+  box-shadow: none;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+#section-services .svc-card:active {
+  background: rgba(255,255,255,0.06);
+  transform: scale(0.99);
+}
+
+#section-services .svc-icon { width: 44px; height: 44px; border-radius: 10px; }
+#section-services .svc-color-none,
+#section-services .svc-color-sky,
+#section-services .svc-color-mint,
+#section-services .svc-color-amber,
+#section-services .svc-color-purple,
+#section-services .svc-color-rose,
+#section-services .svc-color-indigo,
+#section-services .svc-color-teal,
+#section-services .svc-color-peach  { background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.5); }
+
+#section-services .svc-card-name  { color: rgba(255,255,255,0.88); font-weight: 500; }
+#section-services .svc-card-meta  { color: rgba(255,255,255,0.3); font-size: 0.72rem; letter-spacing: 0.03em; }
+#section-services .svc-card-arrow { color: rgba(255,255,255,0.18); }
+
+#section-services .svc-card-skel {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 14px; border-bottom: none;
+}
+
+/* ── Branches ── */
+#section-nearby .controls-wrap {
+  background: rgba(10,10,10,0.95);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+}
+#section-nearby .search-box input {
+  background: rgba(255,255,255,0.05);
+  border-color: rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.88);
+}
+#section-nearby .search-box input::placeholder { color: rgba(255,255,255,0.25); }
+#section-nearby .search-box input:focus {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.3);
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.05);
+}
+#section-nearby .search-box svg { color: rgba(255,255,255,0.25); }
+#section-nearby .region-select {
+  background-color: rgba(255,255,255,0.05);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23666' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+  border-color: rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.88);
+}
+#section-nearby .region-select:focus {
+  border-color: rgba(255,255,255,0.3);
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.05);
+}
+#section-nearby .region-select option { background: #0a0a0a; color: #fff; }
+#section-nearby .open-now-btn {
+  background: rgba(255,255,255,0.04);
+  border-color: rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.4);
+}
+#section-nearby .open-now-btn:hover {
+  border-color: rgba(255,255,255,0.25);
+  color: rgba(255,255,255,0.75);
+  background: rgba(255,255,255,0.07);
+}
+#section-nearby .open-now-btn.active {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.25);
+  color: rgba(255,255,255,0.88);
+}
+#section-nearby .open-now-dot { background: rgba(255,255,255,0.2); }
+#section-nearby .open-now-btn.active .open-now-dot { background: #fff; }
+#section-nearby .open-now-btn:hover .open-now-dot  { background: rgba(255,255,255,0.7); }
+
+#section-nearby .count-label { color: rgba(255,255,255,0.25); }
+
+#section-nearby .card {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: none;
+}
+#section-nearby .card:active { background: rgba(255,255,255,0.06); }
+#section-nearby .card-pin-icon  { background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.5); }
+#section-nearby .card-name      { color: rgba(255,255,255,0.88); }
+#section-nearby .card-address   { color: rgba(255,255,255,0.35); }
+#section-nearby .card-hours     { border-top-color: rgba(255,255,255,0.07); }
+#section-nearby .card-shift     { color: rgba(255,255,255,0.65); }
+#section-nearby .card-shift svg { color: rgba(255,255,255,0.2); }
+#section-nearby .card-cta       { border-top-color: rgba(255,255,255,0.07); }
+#section-nearby .card-cta-left  { color: rgba(255,255,255,0.6); }
+#section-nearby .card-contact   { color: rgba(255,255,255,0.5); }
+#section-nearby .card-contact svg { color: rgba(255,255,255,0.2); }
+#section-nearby .card-region-text { color: rgba(255,255,255,0.2); }
+
+#section-nearby .card-status-open    { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.7); }
+#section-nearby .card-status-closing { background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.45); }
+#section-nearby .card-status-closed  { background: rgba(255,255,255,0.04); color: rgba(255,255,255,0.25); }
+
+#section-nearby .card-pin-open::after    { background: #fff; }
+#section-nearby .card-pin-closing::after { background: rgba(255,255,255,0.4); }
+#section-nearby .card-pin-open::after,
+#section-nearby .card-pin-closing::after { border-color: transparent; }
+
+#section-nearby .card.skeleton { background: rgba(255,255,255,0.02); border-color: rgba(255,255,255,0.05); }
+
+/* ── Contact ── */
+#section-contact .contact-hero-icon { background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.5); }
+#section-contact .contact-count     { color: rgba(255,255,255,0.25); }
+
+#section-contact .contact-row {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: none;
+}
+#section-contact .contact-name { color: rgba(255,255,255,0.88); }
+#section-contact .contact-num  { color: rgba(255,255,255,0.4); }
+#section-contact .contact-call-btn {
+  background: rgba(255,255,255,0.07);
+  color: rgba(255,255,255,0.7);
+  border: 1px solid rgba(255,255,255,0.1);
+}
+#section-contact .contact-call-btn:hover,
+#section-contact .contact-call-btn:active {
+  background: rgba(255,255,255,0.12);
+  border-color: rgba(255,255,255,0.2);
+  color: #fff;
+}
+
+#section-contact .contact-no-num         { border-color: rgba(255,255,255,0.08); }
+#section-contact .contact-no-num summary { color: rgba(255,255,255,0.3); }
+#section-contact .contact-no-num-item    { color: rgba(255,255,255,0.3); border-bottom-color: rgba(255,255,255,0.05); }
+
+/* ── Shared skeletons ── */
+#section-nearby .skel,
+#section-services .svc-card-skel .skel,
+#section-contact  .svc-group-skeleton .skel {
+  background: linear-gradient(90deg,
+    rgba(255,255,255,0.05) 25%,
+    rgba(255,255,255,0.09) 50%,
+    rgba(255,255,255,0.05) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
 }
