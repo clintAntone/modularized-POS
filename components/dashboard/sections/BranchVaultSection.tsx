@@ -176,17 +176,28 @@ export const BranchVaultSection: React.FC<BranchVaultSectionProps> = ({
   const { data: txSums, refetch: refetchSums } = useQuery<{ depositTotal: number; depositCount: number; withdrawalTotal: number; withdrawalCount: number }>({
     queryKey: ['vault_tx_sums', branch.id],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from(DB_TABLES.VAULT_TRANSACTIONS)
-        .select(`${DB_COLUMNS.TYPE}, ${DB_COLUMNS.AMOUNT}`)
-        .eq(DB_COLUMNS.BRANCH_ID, branch.id);
-      if (error) throw error;
+      // Paginate to bypass server-side max_rows cap (same pattern as VaultAuditHub).
+      // A single unbounded query silently truncates if the branch exceeds the cap.
+      const PAGE = 1000;
       let depositTotal = 0, depositCount = 0, withdrawalTotal = 0, withdrawalCount = 0;
-      for (const r of (data || [])) {
-        const isWithdrawal = ['WITHDRAWAL', 'VAULT_WITHDRAWAL'].includes((r[DB_COLUMNS.TYPE] || '').toUpperCase());
-        const amt = Number(r[DB_COLUMNS.AMOUNT] ?? 0);
-        if (isWithdrawal) { withdrawalTotal += amt; withdrawalCount++; }
-        else { depositTotal += amt; depositCount++; }
+      let from = 0;
+      while (true) {
+        const { data: page, error } = await supabase
+          .from(DB_TABLES.VAULT_TRANSACTIONS)
+          .select(`${DB_COLUMNS.TYPE}, ${DB_COLUMNS.AMOUNT}`)
+          .eq(DB_COLUMNS.BRANCH_ID, branch.id)
+          .order(DB_COLUMNS.ID, { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (error) throw error;
+        if (!page || page.length === 0) break;
+        for (const r of page) {
+          const isWithdrawal = ['WITHDRAWAL', 'VAULT_WITHDRAWAL'].includes((r[DB_COLUMNS.TYPE] || '').toUpperCase());
+          const amt = Number(r[DB_COLUMNS.AMOUNT] ?? 0);
+          if (isWithdrawal) { withdrawalTotal += amt; withdrawalCount++; }
+          else { depositTotal += amt; depositCount++; }
+        }
+        if (page.length < PAGE) break;
+        from += PAGE;
       }
       return { depositTotal, depositCount, withdrawalTotal, withdrawalCount };
     },
