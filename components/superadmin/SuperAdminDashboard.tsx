@@ -32,6 +32,7 @@ const ReportAuditHub    = React.memo(React.lazy(() => import('./ReportAuditHub')
 const VaultAuditHub      = React.memo(React.lazy(() => import('./VaultAuditHub').then(m => ({ default: m.VaultAuditHub }))));
 const TransactionAuditHub = React.memo(React.lazy(() => import('./TransactionAuditHub').then(m => ({ default: m.TransactionAuditHub }))));
 const ServiceTemplatesHub = React.memo(React.lazy(() => import('./ServiceTemplatesHub').then(m => ({ default: m.ServiceTemplatesHub }))));
+const ClientsHub          = React.memo(React.lazy(() => import('./ClientsHub').then(m => ({ default: m.ClientsHub }))));
 
 import { SuperAdminNavbar } from '../navigation/SuperAdminNavbar';
 import { playSound, resumeAudioContext } from '../../lib/audio';
@@ -71,7 +72,7 @@ interface SuperAdminDashboardProps {
   excludedBranches?: string[];
 }
 
-type AdminTab = 'network' | 'catalogs' | 'sales_hub' | 'analytics' | 'employees' | 'archive' | 'settings' | 'audit' | 'how_to' | 'backfill' | 'expenses' | 'attendance' | 'payroll' | 'requests' | 'remittances' | 'vault' | 'portal_users' | 'devices' | 'insights' | 'report_audit' | 'complaints' | 'service_templates' | 'vault_audit' | 'transaction_audit';
+type AdminTab = 'network' | 'catalogs' | 'sales_hub' | 'analytics' | 'employees' | 'archive' | 'settings' | 'audit' | 'how_to' | 'backfill' | 'expenses' | 'attendance' | 'payroll' | 'requests' | 'remittances' | 'vault' | 'portal_users' | 'devices' | 'insights' | 'report_audit' | 'complaints' | 'service_templates' | 'vault_audit' | 'transaction_audit' | 'clients';
 
 // Isolated clock — has its own 1s timer so the parent dashboard doesn't re-render every second
 const LiveClock = memo(() => {
@@ -368,6 +369,7 @@ const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
           {mountedTabs.has('transaction_audit') && <div className={activeTab !== 'transaction_audit' ? 'hidden' : ''}><TransactionAuditHub branches={scopedBranches} salesReports={scopedSalesReports} vaultTransactions={vaultTransactions} /></div>}
           {mountedTabs.has('how_to')            && <div className={activeTab !== 'how_to'            ? 'hidden' : ''}><HowToSection role={UserRole.SUPERADMIN} /></div>}
           {mountedTabs.has('service_templates') && <div className={activeTab !== 'service_templates' ? 'hidden' : ''}><ServiceTemplatesHub branches={branches} isReadOnly={isReadOnly} onRefresh={handleRefresh} /></div>}
+          {mountedTabs.has('clients')           && <div className={activeTab !== 'clients'           ? 'hidden' : ''}><ClientsHub branches={scopedBranches} /></div>}
         </React.Suspense>
       </main>
 
