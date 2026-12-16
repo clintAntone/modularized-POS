@@ -417,7 +417,6 @@ export const RequestsHub: React.FC<RequestsHubProps> = ({ requests, employees, b
             [DB_COLUMNS.BRANCH_ALLOWANCES]: { [homeBranchId]: { allowance: allowanceVal, role: d.role || '' } },
             [DB_COLUMNS.IS_ACTIVE]: true,
             ...(d.cvUrl ? { [DB_COLUMNS.DETAILS]: { cvUrl: d.cvUrl } } : {}),
-            ...(d.imageUrl ? { [DB_COLUMNS.PROFILE]: d.imageUrl } : {}),
           });
           if (error) throw error;
           // HR email notification is handled by the DB trigger
@@ -1064,18 +1063,9 @@ export const RequestsHub: React.FC<RequestsHubProps> = ({ requests, employees, b
                   ) : request.type === 'CREATE_EMPLOYEE' ? (
                     <div className="rounded-2xl border border-slate-200 overflow-hidden">
                       {/* Name — most important, shown prominently */}
-                      <div className="px-4 py-4 bg-slate-50 border-b border-slate-200 flex items-center gap-3">
-                        {request.data.imageUrl ? (
-                          <img src={request.data.imageUrl} alt={request.data.name} className="w-12 h-12 rounded-xl object-cover shrink-0 border border-slate-200" />
-                        ) : (
-                          <div className="w-12 h-12 rounded-xl bg-indigo-100 flex items-center justify-center shrink-0">
-                            <span className="text-sm font-black text-indigo-500">{(request.data.name || '?').charAt(0)}</span>
-                          </div>
-                        )}
-                        <div>
-                          <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest mb-1">New Employee</p>
-                          <p className="text-base font-black text-slate-900 uppercase tracking-tight leading-tight">{request.data.name}</p>
-                        </div>
+                      <div className="px-4 py-4 bg-slate-50 border-b border-slate-200">
+                        <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest mb-1">New Employee</p>
+                        <p className="text-base font-black text-slate-900 uppercase tracking-tight leading-tight">{request.data.name}</p>
                       </div>
                       {/* Detail rows */}
                       <div className="divide-y divide-slate-100">
