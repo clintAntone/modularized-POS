@@ -510,7 +510,11 @@ export const StaffDirectorySection: React.FC<StaffDirectorySectionProps> = ({ br
       const ext = newEmpCvFile.name.split('.').pop()?.toLowerCase() || 'pdf';
       const cvPath = `employee-cv/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
       const { error: uploadError } = await supabase.storage.from('employee-documents').upload(cvPath, newEmpCvFile, { upsert: false });
-      if (uploadError) throw uploadError;
+      if (uploadError) {
+        playSound('warning');
+        showToast('File upload failed. Make sure the "employee-documents" storage bucket exists and is public.', 'error');
+        return;
+      }
       const { data: cvUrlData } = supabase.storage.from('employee-documents').getPublicUrl(cvPath);
       const cvUrl = cvUrlData?.publicUrl ?? null;
 
