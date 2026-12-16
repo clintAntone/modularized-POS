@@ -26,6 +26,7 @@ import { RecoveryModal } from './employee-manager/RecoveryModal';
 import { EditorModal } from './employee-manager/EditorModal';
 import { EmployeeIDCardModal } from './employee-manager/EmployeeIDCardModal';
 import { StaffHistoryPDFModal } from './employee-manager/StaffHistoryPDFModal';
+import { COEModal } from './employee-manager/COEModal';
 
 interface GlobalEmployeeManagerProps {
   branches: Branch[];
@@ -47,6 +48,7 @@ export const GlobalEmployeeManager: React.FC<GlobalEmployeeManagerProps> = ({ br
   const [editingEmployee, setEditingEmployee] = useState<Partial<Employee> | null>(null);
   const [idCardEmployee, setIdCardEmployee] = useState<Employee | null>(null);
   const [historyEmployee, setHistoryEmployee] = useState<Employee | null>(null);
+  const [coeEmployee, setCoeEmployee] = useState<Employee | null>(null);
   const [showAdminWipeConfirm, setShowAdminWipeConfirm] = useState<Employee | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<Employee | null>(null);
   const [showEndLeaveConfirm, setShowEndLeaveConfirm] = useState<Employee | null>(null);
@@ -977,6 +979,7 @@ export const GlobalEmployeeManager: React.FC<GlobalEmployeeManagerProps> = ({ br
           onDelete={isReadOnly ? undefined : (emp) => { setShowDeleteConfirm(emp); playSound('click'); }}
           onEndLeave={isReadOnly ? undefined : (emp) => { setShowEndLeaveConfirm(emp); playSound('click'); }}
           onHistory={(emp) => { setHistoryEmployee(emp); playSound('click'); }}
+          onCoe={(emp) => { setCoeEmployee(emp); playSound('click'); }}
           currentBranchId={selectedBranchIds.length === 1 ? selectedBranchIds[0] : undefined}
         />
         <EmployeeMobileList
@@ -987,6 +990,7 @@ export const GlobalEmployeeManager: React.FC<GlobalEmployeeManagerProps> = ({ br
           onDelete={isReadOnly ? undefined : (emp) => { setShowDeleteConfirm(emp); playSound('click'); }}
           onEndLeave={isReadOnly ? undefined : (emp) => { setShowEndLeaveConfirm(emp); playSound('click'); }}
           onHistory={(emp) => { setHistoryEmployee(emp); playSound('click'); }}
+          onCoe={(emp) => { setCoeEmployee(emp); playSound('click'); }}
           currentBranchId={selectedBranchIds.length === 1 ? selectedBranchIds[0] : undefined}
         />
       </div>
@@ -1004,6 +1008,14 @@ export const GlobalEmployeeManager: React.FC<GlobalEmployeeManagerProps> = ({ br
           employee={historyEmployee}
           branches={branches}
           onClose={() => setHistoryEmployee(null)}
+        />
+      )}
+
+      {coeEmployee && (
+        <COEModal
+          employee={coeEmployee}
+          branches={branches}
+          onClose={() => setCoeEmployee(null)}
         />
       )}
 

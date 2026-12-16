@@ -13,10 +13,11 @@ interface EmployeeTableProps {
   onDelete?: (emp: Employee) => void;
   onEndLeave?: (emp: Employee) => void;
   onHistory?: (emp: Employee) => void;
+  onCoe?: (emp: Employee) => void;
   currentBranchId?: string;
 }
 
-export const EmployeeTable: React.FC<EmployeeTableProps> = ({ employees, branches, onEdit, onReset, onDelete, onEndLeave, onHistory, currentBranchId }) => {
+export const EmployeeTable: React.FC<EmployeeTableProps> = ({ employees, branches, onEdit, onReset, onDelete, onEndLeave, onHistory, onCoe, currentBranchId }) => {
   return (
     <div className={`hidden md:block bg-white ${UI_THEME.radius.card} border border-slate-200 shadow-sm overflow-hidden`}>
       <div className="overflow-x-auto">
@@ -117,6 +118,17 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ employees, branche
                   </td>
                   <td className="px-8 py-5 text-right">
                     <div className="flex items-center justify-end gap-2.5">
+                        {onCoe && (
+                          <button
+                            onClick={(e) => { e.stopPropagation(); onCoe(emp); }}
+                            className="w-9 h-9 rounded-xl flex items-center justify-center bg-slate-100 text-slate-400 hover:bg-emerald-600 hover:text-white shadow-lg transition-all active:scale-90"
+                            title="Certificate of Employment"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+                            </svg>
+                          </button>
+                        )}
                         {onHistory && (
                           <button
                             onClick={(e) => { e.stopPropagation(); onHistory(emp); }}

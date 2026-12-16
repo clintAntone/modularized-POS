@@ -122,6 +122,8 @@ export const StaffDirectorySection: React.FC<StaffDirectorySectionProps> = ({ br
   const [newEmpSimilarWarning, setNewEmpSimilarWarning] = useState<string | null>(null);
   const [newEmpBlockError, setNewEmpBlockError] = useState<string | null>(null);
   const [isSubmittingNewEmp, setIsSubmittingNewEmp] = useState(false);
+  const [newEmpCvFile, setNewEmpCvFile] = useState<File | null>(null);
+  const cvFileInputRef = useRef<HTMLInputElement>(null);
 
   const [removeRelieversEmployee, setRemoveRelieversEmployee] = useState<Employee | null>(null);
   const [isRemovingReliever, setIsRemovingReliever] = useState(false);
@@ -498,9 +500,18 @@ export const StaffDirectorySection: React.FC<StaffDirectorySectionProps> = ({ br
     const allowance = Number(newEmpAllowance);
     if (!first || !last || !newEmpRole) { showToast('First name, last name, and role are required.', 'error'); return; }
     if (!allowance || allowance <= 0) { showToast('Daily allowance must be greater than 0.', 'error'); return; }
+    if (!newEmpCvFile) { showToast('Please attach a resume or CV.', 'error'); return; }
     const fullName = `${first}${middle ? ' ' + middle : ''} ${last}`.trim();
     setIsSubmittingNewEmp(true);
     try {
+      // Upload CV to storage
+      const ext = newEmpCvFile.name.split('.').pop()?.toLowerCase() || 'pdf';
+      const cvPath = `employee-cv/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+      const { error: uploadError } = await supabase.storage.from('employee-documents').upload(cvPath, newEmpCvFile, { upsert: false });
+      if (uploadError) throw uploadError;
+      const { data: cvUrlData } = supabase.storage.from('employee-documents').getPublicUrl(cvPath);
+      const cvUrl = cvUrlData?.publicUrl ?? null;
+
       const { error } = await supabase.from(DB_TABLES.REQUESTS).insert({
         [DB_COLUMNS.ID]: Math.random().toString(36).substr(2, 9),
         [DB_COLUMNS.BRANCH_ID]: branch.id,
@@ -515,6 +526,7 @@ export const StaffDirectorySection: React.FC<StaffDirectorySectionProps> = ({ br
           role: newEmpRole,
           allowance,
           branchId: branch.id,
+          cvUrl,
         },
         [DB_COLUMNS.REQUESTER_ID]: operatorName,
         [DB_COLUMNS.REQUESTER_NAME]: operatorName || 'MANAGER',
@@ -537,7 +549,7 @@ export const StaffDirectorySection: React.FC<StaffDirectorySectionProps> = ({ br
       setShowNewEmpRequest(false);
       setNewEmpFirstName(''); setNewEmpMiddleName(''); setNewEmpLastName('');
       setNewEmpRole('THERAPIST'); setNewEmpAllowance('');
-      setNewEmpSimilarWarning(null); setNewEmpBlockError(null);
+      setNewEmpSimilarWarning(null); setNewEmpBlockError(null); setNewEmpCvFile(null);
       onRefresh?.();
     } catch (err) {
       playSound('warning');
@@ -1795,7 +1807,7 @@ export const StaffDirectorySection: React.FC<StaffDirectorySectionProps> = ({ br
 
     {/* NEW EMPLOYEE CREATION REQUEST MODAL */}
     {showNewEmpRequest && createPortal(
-      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-200" onClick={() => { setShowNewEmpRequest(false); setNewEmpFirstName(''); setNewEmpMiddleName(''); setNewEmpLastName(''); setNewEmpRole('THERAPIST'); setNewEmpAllowance(''); setNewEmpSimilarWarning(null); setNewEmpBlockError(null); }}>
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-200" onClick={() => { setShowNewEmpRequest(false); setNewEmpFirstName(''); setNewEmpMiddleName(''); setNewEmpLastName(''); setNewEmpRole('THERAPIST'); setNewEmpAllowance(''); setNewEmpSimilarWarning(null); setNewEmpBlockError(null); setNewEmpCvFile(null); }}>
         <div className="relative bg-white rounded-2xl shadow-xl border border-slate-100 w-full max-w-md p-6 animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
           <div className="flex items-start gap-4 mb-5">
             <div className="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center shrink-0">
@@ -1912,16 +1924,60 @@ export const StaffDirectorySection: React.FC<StaffDirectorySectionProps> = ({ br
             )}
           </div>
 
+          {/* Resume / CV upload */}
+          <div className="mb-5">
+            <label className="text-xs font-medium text-slate-400 uppercase tracking-wide mb-1 block">
+              Resume / CV <span className="text-rose-500">*</span>
+            </label>
+            <input
+              ref={cvFileInputRef}
+              type="file"
+              accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+              className="hidden"
+              onChange={e => setNewEmpCvFile(e.target.files?.[0] ?? null)}
+            />
+            {newEmpCvFile ? (
+              <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl border-2 border-indigo-200 bg-indigo-50">
+                <svg className="w-4 h-4 text-indigo-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <p className="text-xs font-semibold text-indigo-700 truncate flex-1">{newEmpCvFile.name}</p>
+                <button
+                  type="button"
+                  onClick={() => { setNewEmpCvFile(null); if (cvFileInputRef.current) cvFileInputRef.current.value = ''; }}
+                  className="text-indigo-400 hover:text-rose-500 transition-colors shrink-0"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => cvFileInputRef.current?.click()}
+                className="w-full px-3 py-2.5 rounded-xl border-2 border-dashed border-slate-200 text-xs font-semibold text-slate-400 hover:border-indigo-300 hover:text-indigo-500 hover:bg-indigo-50 transition-all flex items-center justify-center gap-2"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                Upload Resume or CV
+              </button>
+            )}
+            {!newEmpCvFile && <p className="text-xs text-rose-500 font-bold mt-1.5 ml-1">Resume or CV is required.</p>}
+            <p className="text-[10px] text-slate-300 mt-1 font-medium">Accepted: PDF, DOC, DOCX, JPG, PNG</p>
+          </div>
+
           <div className="flex gap-3">
             <button
               disabled={isSubmittingNewEmp}
-              onClick={() => { setShowNewEmpRequest(false); setNewEmpFirstName(''); setNewEmpMiddleName(''); setNewEmpLastName(''); setNewEmpRole('THERAPIST'); setNewEmpAllowance(''); setNewEmpSimilarWarning(null); setNewEmpBlockError(null); }}
+              onClick={() => { setShowNewEmpRequest(false); setNewEmpFirstName(''); setNewEmpMiddleName(''); setNewEmpLastName(''); setNewEmpRole('THERAPIST'); setNewEmpAllowance(''); setNewEmpSimilarWarning(null); setNewEmpBlockError(null); setNewEmpCvFile(null); }}
               className="flex-1 h-10 rounded-xl border border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-600 hover:bg-slate-50 transition-all disabled:opacity-50"
             >
               Cancel
             </button>
             <button
-              disabled={isSubmittingNewEmp || !!newEmpBlockError || !newEmpFirstName.trim() || !newEmpLastName.trim() || !newEmpRole || !newEmpAllowance || Number(newEmpAllowance) <= 0}
+              disabled={isSubmittingNewEmp || !!newEmpBlockError || !newEmpFirstName.trim() || !newEmpLastName.trim() || !newEmpRole || !newEmpAllowance || Number(newEmpAllowance) <= 0 || !newEmpCvFile}
               onClick={handleSubmitNewEmployeeRequest}
               className="flex-1 h-10 rounded-xl bg-indigo-600 text-xs font-semibold uppercase tracking-wide text-white hover:bg-indigo-700 active:scale-95 transition-all disabled:opacity-40 flex items-center justify-center gap-2"
             >

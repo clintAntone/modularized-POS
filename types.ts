@@ -180,6 +180,7 @@ export interface EmployeeDetails {
   emergencyContactRelationship?: string;
   emergencyContactNumber?: string;
   emergencyContactAddress?: string;
+  cvUrl?: string;
 }
 
 export type LeaveType = 'VACATION' | 'SICK' | 'MATERNITY' | 'PATERNITY' | 'EMERGENCY' | 'SUSPENDED';
