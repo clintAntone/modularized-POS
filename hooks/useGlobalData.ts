@@ -489,20 +489,34 @@ export const useGlobalData = (auth: AuthState) => {
                 if (error) throw error;
                 return (data || []).map(mapSalesReportRow);
             }
-            // Superadmin: most recent 10 days
-            const sliceEnd = getTrueDate();
-            const sliceStart = getTrueDate();
-            sliceStart.setDate(sliceStart.getDate() - 10);
-            const { data, error } = await supabase
-                .from(DB_TABLES.SALES_REPORTS)
-                .select(COLS.salesReportsSuperAdmin)
-                .order(DB_COLUMNS.REPORT_DATE, { ascending: false })
-                .order(DB_COLUMNS.SUBMITTED_AT, { ascending: false })
-                .gte(DB_COLUMNS.REPORT_DATE, toYmd(sliceStart))
-                .lte(DB_COLUMNS.REPORT_DATE, toYmd(sliceEnd))
-                .limit(2000);
-            if (error) throw error;
-            return (data || []).map(mapSalesReportRow);
+            // Superadmin: last 10 days split into two 5-day chunks.
+            // A single gte(today-10) lte(today) spans 11 days inclusive, which exceeds
+            // PostgREST's default max_rows (≈1000) on large networks (100+ branches),
+            // causing the oldest day (today-10) to be truncated by ORDER BY DESC + limit.
+            // Two 5-day chunks (each ≤600 rows for 100 branches) stay safely under the cap.
+            const hotResults = await Promise.all([0, 1].map(i => {
+                const end = getTrueDate();
+                end.setDate(end.getDate() - i * 5);
+                const start = getTrueDate();
+                start.setDate(start.getDate() - (i + 1) * 5);
+                const q = supabase
+                    .from(DB_TABLES.SALES_REPORTS)
+                    .select(COLS.salesReportsSuperAdmin)
+                    .order(DB_COLUMNS.REPORT_DATE, { ascending: false })
+                    .order(DB_COLUMNS.SUBMITTED_AT, { ascending: false })
+                    .gte(DB_COLUMNS.REPORT_DATE, toYmd(start))
+                    .limit(2000);
+                // i=0: include today (lte); i=1: exclude today-5 boundary (lt) to avoid overlap
+                return i === 0
+                    ? q.lte(DB_COLUMNS.REPORT_DATE, toYmd(end))
+                    : q.lt(DB_COLUMNS.REPORT_DATE, toYmd(end));
+            }));
+            const hotRows: any[] = [];
+            for (const { data, error } of hotResults) {
+                if (error) throw error;
+                if (data) hotRows.push(...data);
+            }
+            return hotRows.map(mapSalesReportRow);
         }),
         enabled: !!supabase && historyEnabled,
         staleTime: 2 * 60 * 1000,
